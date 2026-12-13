@@ -1659,6 +1659,52 @@ function renderXessBannerOnPlay(): string {
     </div>`
 }
 
+function renderFeatureRuntimeBannersOnPlay(): string {
+  const unavailable = !config.paths.larpExe
+  const disabled = unavailable || runtimeBusy || isBusyProcess() || updateInstalling
+  return missingEnabledFeatureRuntimes()
+    .filter(({ id }) => id !== 'xess')
+    .map(({ id, label }) => `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${esc(label)}</strong>
+          <span class="mfg-inline-sub">${tx('Install {0} to use this option.', label)}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-runtime="${esc(id)}" data-unavailable="${unavailable}"${disabled ? ' disabled' : ''}>
+          ${icons.download}<span>${tx('Install {0}', label)}</span>
+        </button>
+      </div>
+    </div>`)
+    .join('')
+}
+
+function renderRecommendedRuntimesBannerOnPlay(): string {
+  if (!runtimesChecked) return ''
+  const { pending } = selectedRuntimes()
+  if (pending.length < 2) return ''
+  const unavailable = !config.paths.larpExe
+  const disabled = unavailable || runtimeBusy || isBusyProcess() || updateInstalling
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Install recommended')}</strong>
+          <span class="mfg-inline-sub">${tx('Missing runtimes: {0}', pending.length)}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-runtime="all" data-unavailable="${unavailable}"${disabled ? ' disabled' : ''}>
+          ${icons.download}<span>${tx('Install recommended')}</span>
+        </button>
+      </div>
+    </div>`
+}
+
 function renderNvprofileBannerOnPlay(): string {
   if (!isNvidiaGpu() || !isMidVramDesktop(vramGiB())) return ''
   const check = setupChecks.find(c => c.id === 'nvprofile')
@@ -2357,9 +2403,11 @@ function renderQuickGraphicsInner(): string {
         renderSegmentedHtml('setting', 'frame_rate', settingValue('frame_rate'), segmentedTitleControls.frame_rate),
       )}
     </div>
+    ${renderRecommendedRuntimesBannerOnPlay()}
     ${renderAgilityBannerOnPlay()}
     ${renderSdlBannerOnPlay()}
     ${renderXessBannerOnPlay()}
+    ${renderFeatureRuntimeBannersOnPlay()}
     ${renderForeignShadersBannerOnPlay()}
     ${renderGamefilesBannerOnPlay()}
     ${renderCpuBannerOnPlay()}
@@ -2977,8 +3025,8 @@ function renderUpscalingCallout(): string {
     </div>`
 }
 
-function renderDlssRuntimeCallouts(): string {
-  if (!runtimesChecked) return ''
+function missingEnabledFeatureRuntimes(): { id: string; label: string }[] {
+  if (!runtimesChecked) return []
   const dlssAvailable = !getFieldDimState('dlssInt8').disabled
   const fg = settingValue('frame_generation')
   const fgActive = fg !== 'default' && fg !== 'off'
@@ -2988,10 +3036,13 @@ function renderDlssRuntimeCallouts(): string {
     { enabled: dlssAvailable && settingValue('ray_reconstruction') === 'on', id: 'dlss-rr', label: t('DLSS Ray Reconstruction') },
     { enabled: dlssAvailable && config.launch.dlssInt8 !== 'off', id: 'dlss-int8', label: t('DLSS INT8 Accelerator') },
   ]
+  return features.filter(({ enabled, id }) => enabled && packages.some(pkg => pkg.id === id && pkg.status === 'Missing'))
+}
+
+function renderDlssRuntimeCallouts(): string {
   const unavailable = !config.paths.larpExe
   const disabled = unavailable || runtimeBusy || isBusyProcess() || updateInstalling
-  return features
-    .filter(({ enabled, id }) => enabled && packages.some(pkg => pkg.id === id && pkg.status === 'Missing'))
+  return missingEnabledFeatureRuntimes()
     .map(({ id, label }) => `
       <div class="callout" role="note">
         <div class="callout-body">
