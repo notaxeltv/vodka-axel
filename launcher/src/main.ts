@@ -1561,6 +1561,52 @@ function renderNvprofileBannerOnPlay(): string {
     </div>`
 }
 
+function renderHagsBannerOnPlay(): string {
+  if (!isNvidiaGpu()) return ''
+  const check = setupChecks.find(c => c.id === 'hags')
+  if (check?.status !== 'warn' || !check.fix) return ''
+  const fgVal = settingValue('frame_generation')
+  const fgActive = fgVal !== 'default' && fgVal !== 'off'
+  let sub = check.detail ? backendText(check.detail) : ''
+  if (fgActive) {
+    const fgNote = tx('Frame Generation is on: turn on HAGS, then restart Windows.')
+    sub = sub ? `${sub} ${fgNote}` : fgNote
+  }
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx(check.title)}</strong>
+          <span class="mfg-inline-sub">${sub}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="setup-hags">${tx('Turn on HAGS')}</button>
+      </div>
+    </div>`
+}
+
+function renderNvidiaDriverBannerOnPlay(): string {
+  if (!isNvidiaGpu()) return ''
+  const check = setupChecks.find(c => c.id === 'driver')
+  if (check?.status !== 'warn' || !check.fix) return ''
+  const sub = check.detail ? backendText(check.detail) : ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx(check.title)}</strong>
+          <span class="mfg-inline-sub">${sub}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="setup-driver">${tx('Get the latest driver')}</button>
+      </div>
+    </div>`
+}
+
 function renderGpuPreferenceBannerOnPlay(): string {
   const check = setupChecks.find(c => c.id === 'gpupref')
   if (check?.status !== 'warn' || !check.fix) return ''
@@ -1740,6 +1786,8 @@ function renderQuickGraphicsInner(): string {
       )}
     </div>
     ${renderXessBannerOnPlay()}
+    ${renderHagsBannerOnPlay()}
+    ${renderNvidiaDriverBannerOnPlay()}
     ${renderNvprofileBannerOnPlay()}
     ${renderGpuPreferenceBannerOnPlay()}
     ${renderOverlayRemapperBannerOnPlay()}
@@ -4778,6 +4826,14 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
         const ok = await applySetupFix('hags')
         await refreshSetup()
         setNotice(setupResults.hags, !ok)
+        if (ok) updateQuickGraphics()
+      }
+      break
+    case 'setup-driver':
+      if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+        const ok = await applySetupFix('driver')
+        await refreshSetup()
+        setNotice(ok ? t('Opened the NVIDIA driver download page.') : setupResults.driver, !ok)
       }
       break
     case 'setup-nvprofile':

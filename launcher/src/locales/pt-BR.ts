@@ -647,6 +647,8 @@ export default {
   "Overlays / remappers": "Sobreposições / remapeadores",
   "Close RivaTuner, MSI Afterburner, or controller remappers before Play — they break Frame Generation and can double inputs.": "Feche o RivaTuner, o MSI Afterburner ou remapeadores do controle antes de jogar — eles quebram a geração de quadros e podem registrar cada entrada duas vezes.",
   "Frame Generation is on: close overlays first.": "Geração de quadros ativa: feche as sobreposições primeiro.",
+  "Frame Generation is on: turn on HAGS, then restart Windows.": "Geração de quadros ativa: ative o HAGS e reinicie o Windows.",
+  "Opened the NVIDIA driver download page.": "Página de download do driver da NVIDIA aberta.",
   "Overrides & Entitlements": "Substituições e licenças",
   "PC Keys": "Teclas do PC",
   "PC Setup": "Configurar PC",

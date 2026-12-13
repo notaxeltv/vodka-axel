@@ -719,6 +719,8 @@ export default {
   "Overlays / remappers": "叠加层 / 按键映射",
   "Close RivaTuner, MSI Afterburner, or controller remappers before Play — they break Frame Generation and can double inputs.": "开始游戏前请关闭 RivaTuner、MSI Afterburner 或手柄映射程序——它们会破坏帧生成并可能导致按键重复触发。",
   "Frame Generation is on: close overlays first.": "帧生成已开启：请先关闭叠加层程序。",
+  "Frame Generation is on: turn on HAGS, then restart Windows.": "帧生成已开启：请开启 HAGS，然后重启 Windows。",
+  "Opened the NVIDIA driver download page.": "已打开 NVIDIA 驱动下载页面。",
   "Overrides & Entitlements": "自定义设置与附加内容授权",
   "Overrides layer texture mip bias. Negative values make textures sharper.": "覆盖兼容层的纹理 Mip 偏移。负值会使纹理更清晰。",
   "Overrides the in-game text and subtitle language (LARP_GAME_LANGUAGE). Leave on System Default to match Windows.": "覆盖游戏内文本与字幕语言（LARP_GAME_LANGUAGE）。选择“系统默认”以跟随 Windows 区域设置。",

@@ -638,6 +638,8 @@ export default {
   "Overlays / remappers": "عناصر العرض / أدوات إعادة التعيين",
   "Close RivaTuner, MSI Afterburner, or controller remappers before Play — they break Frame Generation and can double inputs.": "أغلِق RivaTuner أو MSI Afterburner أو أدوات إعادة تعيين وحدة التحكم قبل اللعب — فهي تعطّل توليد الإطارات وقد تُسجِّل كل ضغطة مرتين.",
   "Frame Generation is on: close overlays first.": "توليد الإطارات مُفعَّل: أغلِق عناصر العرض أولاً.",
+  "Frame Generation is on: turn on HAGS, then restart Windows.": "توليد الإطارات مُفعَّل: شغِّل HAGS ثم أعد تشغيل Windows.",
+  "Opened the NVIDIA driver download page.": "تم فتح صفحة تنزيل برنامج تشغيل NVIDIA.",
   "Overrides & Entitlements": "الإعدادات المخصّصة والمحتوى المملوك",
   "PC Keys": "مفاتيح الكمبيوتر",
   "PC Setup": "إعداد الكمبيوتر",

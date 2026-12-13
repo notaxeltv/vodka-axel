@@ -729,6 +729,8 @@ export default {
   "Overlays / remappers": "오버레이 / 리매퍼",
   "Close RivaTuner, MSI Afterburner, or controller remappers before Play — they break Frame Generation and can double inputs.": "플레이 전에 RivaTuner, MSI Afterburner 또는 컨트롤러 리매퍼를 종료하세요. 프레임 생성을 망가뜨리고 입력이 두 번 들어갈 수 있습니다.",
   "Frame Generation is on: close overlays first.": "프레임 생성이 켜져 있습니다. 먼저 오버레이를 종료하세요.",
+  "Frame Generation is on: turn on HAGS, then restart Windows.": "프레임 생성이 켜져 있습니다. HAGS를 켠 뒤 Windows를 다시 시작하세요.",
+  "Opened the NVIDIA driver download page.": "NVIDIA 드라이버 다운로드 페이지를 열었습니다.",
   "Overrides & Entitlements": "고급 재정의 및 DLC 권한",
   "Overrides layer texture mip bias. Negative values make textures sharper.": "레이어 텍스처 밉 바이어스를 재정의합니다. 음수일수록 텍스처가 더 선명해집니다.",
   "Overrides the in-game text and subtitle language (LARP_GAME_LANGUAGE). Leave on System Default to match Windows.": "인게임 텍스트 및 자막 언어를 지정합니다 (LARP_GAME_LANGUAGE). 시스템 기본값으로 두면 Windows 언어 설정을 따릅니다.",

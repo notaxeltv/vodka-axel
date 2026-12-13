@@ -760,6 +760,8 @@ export default {
   "Overlays / remappers": "Superpositions / remappeurs",
   "Close RivaTuner, MSI Afterburner, or controller remappers before Play — they break Frame Generation and can double inputs.": "Fermez RivaTuner, MSI Afterburner ou les remappeurs de manette avant de jouer — ils cassent la génération d’images et peuvent doubler les entrées.",
   "Frame Generation is on: close overlays first.": "Génération d’images activée : fermez d’abord les superpositions.",
+  "Frame Generation is on: turn on HAGS, then restart Windows.": "Génération d’images activée : activez HAGS, puis redémarrez Windows.",
+  "Opened the NVIDIA driver download page.": "Page de téléchargement du pilote NVIDIA ouverte.",
   "Overrides & Entitlements": "Dérogations et autorisations",
   "Overrides layer texture mip bias. Negative values make textures sharper.": "Remplace le biais de mip des textures de la couche. Les valeurs négatives rendent les textures plus nettes.",
   "Overrides the in-game text and subtitle language (LARP_GAME_LANGUAGE). Leave on System Default to match Windows.": "Définit la langue des textes et sous-titres en jeu (LARP_GAME_LANGUAGE). Choisissez « Par défaut (Windows) » pour utiliser la langue de Windows.",

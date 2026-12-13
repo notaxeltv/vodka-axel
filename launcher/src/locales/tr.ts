@@ -638,6 +638,8 @@ export default {
   "Overlays / remappers": "Katmanlar / yeniden eşleyiciler",
   "Close RivaTuner, MSI Afterburner, or controller remappers before Play — they break Frame Generation and can double inputs.": "Oynamadan önce RivaTuner, MSI Afterburner veya kumanda yeniden eşleyicilerini kapatın — Kare oluşturmayı bozar ve girişleri iki kez gönderebilir.",
   "Frame Generation is on: close overlays first.": "Kare oluşturma açık: önce katmanları kapatın.",
+  "Frame Generation is on: turn on HAGS, then restart Windows.": "Kare oluşturma açık: HAGS'ı açın, ardından Windows'u yeniden başlatın.",
+  "Opened the NVIDIA driver download page.": "NVIDIA sürücü indirme sayfası açıldı.",
   "Overrides & Entitlements": "Özel ayarlar ve içerik hakları",
   "PC Keys": "PC tuşları",
   "PC Setup": "PC kurulumu",
