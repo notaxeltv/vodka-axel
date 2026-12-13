@@ -555,11 +555,48 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       ],
     }
   }
-  if (/Heap corruption \(0xC0000374\)/i.test(raw)) {
+  if (/illegal instruction \(0xC000001D\)/i.test(raw)) {
     return {
       text: raw,
-      actions: [{ label: t('Turn off Frame Generation'), action: 'disable-frame-generation', primary: true }, logs],
+      actions: [
+        { label: 'Open Logs Folder', action: 'open-logs', primary: true },
+        { label: t('Open PC Setup'), action: 'notice-open-setup' },
+      ],
     }
+  }
+  if (/Shader preparation crashed/i.test(raw)) {
+    const pf = setupChecks.find(c => c.id === 'pagefile')
+    if (pf?.fix) {
+      return {
+        text: raw,
+        actions: [
+          { label: 'Set Pagefile to System Managed', action: 'setup-pagefile', primary: true },
+          { label: t('Open PC Setup'), action: 'notice-open-setup' },
+          logs,
+        ],
+      }
+    }
+    return {
+      text: raw,
+      actions: [
+        { label: t('Open PC Setup'), action: 'notice-open-setup', primary: true },
+        logs,
+      ],
+    }
+  }
+  if (/Heap corruption \(0xC0000374\)/i.test(raw)) {
+    const heapActions: NoticeAction[] = [
+      { label: t('Turn off Frame Generation'), action: 'disable-frame-generation', primary: true },
+    ]
+    if (
+      setupChecks.some(
+        c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
+      )
+    ) {
+      heapActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+    }
+    heapActions.push(logs)
+    return { text: raw, actions: heapActions }
   }
   if (/Ultrawide \+ fixed Resolution/i.test(raw)) {
     return {
@@ -1498,6 +1535,45 @@ function renderNvprofileBannerOnPlay(): string {
     </div>`
 }
 
+function renderOverlayRemapperBannerOnPlay(): string {
+  const detailParts: string[] = []
+  let overlayWarn = false
+  let show = false
+  for (const id of ['overlays', 'remappers']) {
+    const check = setupChecks.find(c => c.id === id)
+    if (check && (check.status === 'warn' || check.status === 'bad')) {
+      show = true
+      if (id === 'overlays') overlayWarn = true
+      if (check.detail) detailParts.push(backendText(check.detail))
+    }
+  }
+  if (!show) return ''
+  const fgVal = settingValue('frame_generation')
+  const fgActive = fgVal !== 'default' && fgVal !== 'off'
+  let sub =
+    detailParts.length > 0
+      ? detailParts.join(' ')
+      : tx(
+          'Close RivaTuner, MSI Afterburner, or controller remappers before Play — they break Frame Generation and can double inputs.',
+        )
+  if (overlayWarn && fgActive) {
+    sub += ` ${tx('Frame Generation is on: close overlays first.')}`
+  }
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Overlays / remappers')}</strong>
+          <span class="mfg-inline-sub">${sub}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="notice-open-setup">${tx('Open PC Setup')}</button>
+      </div>
+    </div>`
+}
+
 function presetDrift(): boolean {
   if (vramUnknown()) return true
   const stack = dlssFgStackState()
@@ -1616,6 +1692,7 @@ function renderQuickGraphicsInner(): string {
     </div>
     ${renderXessBannerOnPlay()}
     ${renderNvprofileBannerOnPlay()}
+    ${renderOverlayRemapperBannerOnPlay()}
     ${renderMfgBannerOnPlay()}`
 }
 

@@ -1453,7 +1453,7 @@ fn diagnose_run_with(
                 .map(|(name, offset)| format!(" at {name}+0x{offset:x}"))
                 .unwrap_or_default();
             format!(
-                "{} stopped on an illegal instruction (0xC000001D){location}. Include your CPU model and launcher.log in the report (Console → Open Logs Folder).",
+                "{} stopped on an illegal instruction (0xC000001D){location}. VODKA needs an x86-64-v3 CPU (AVX2 or newer). Include your CPU model and launcher.log in the report (Console → Open Logs Folder).",
                 kind.label()
             )
         }

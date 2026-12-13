@@ -433,6 +433,16 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.equal(llvm.actions[0].action, 'setup-pagefile')
   assert.equal(llvm.actions[0].primary, true)
   assert.match(llvm.text, /Pipeline compile needs a large System Managed pagefile/)
+  const illegalMessage =
+    'Play stopped on an illegal instruction (0xC000001D). VODKA needs an x86-64-v3 CPU (AVX2 or newer). Include your CPU model and launcher.log in the report (Console → Open Logs Folder).'
+  const illegal = state.refineFailureNotice({ message: illegalMessage, startupError: null })
+  assert.equal(illegal.actions[0].action, 'open-logs')
+  assert.equal(illegal.actions[0].primary, true)
+  const shaderCrashMessage =
+    'Shader preparation crashed (0xC0000005). Click Prepare Shaders again: finished shaders are kept, so it continues where it stopped. If it keeps crashing, update your GPU driver, set your Windows pagefile to System Managed, and close other heavy apps.'
+  const shaderCrash = state.refineFailureNotice({ message: shaderCrashMessage, startupError: null })
+  assert.equal(shaderCrash.actions[0].action, 'setup-pagefile')
+  assert.equal(shaderCrash.actions[0].primary, true)
 })
 
 test('save import results and option changes render localized, escaped labels', async () => {

@@ -14,6 +14,7 @@ const formattedMessages: readonly [RegExp, string][] = [
   [/^Missing: (.+)\. Re-copy your game dump\.$/, 'Missing: {0}. Re-copy your game dump.'],
   [/^(.+) running: it can swap triggers and bumpers or send each button twice\. Close it while playing \(VODKA reads Xbox, PlayStation and most pads directly\)\.$/, '{0} running: it can swap triggers and bumpers or send each button twice. Close it while playing (VODKA reads Xbox, PlayStation and most pads directly).'],
   [/^(.+) running: its overlay can crash Frame Generation or cost frames\. Close it if you have problems\.$/, '{0} running: its overlay can crash Frame Generation or cost frames. Close it if you have problems.'],
+  [/^(Play|Prepare Shaders) stopped on an illegal instruction \(0xC000001D\)( at [^\s]+)?\. VODKA needs an x86-64-v3 CPU \(AVX2 or newer\)\. Include your CPU model and launcher\.log in the report \(Console → Open Logs Folder\)\.$/, '{0} stopped on an illegal instruction (0xC000001D){1}. VODKA needs an x86-64-v3 CPU (AVX2 or newer). Include your CPU model and launcher.log in the report (Console → Open Logs Folder).'],
   [/\b(\d+) GB RAM: 16 GB or more is needed; keep the pagefile System Managed and close other apps\./, '{0} GB RAM: 16 GB or more is needed; keep the pagefile System Managed and close other apps.'],
   [/\b(\d+) GB RAM\./, '{0} GB RAM.'],
   [/Only (\d+) GB free on the shader cache drive: keep at least 20 GB free\.$/, 'Only {0} GB free on the shader cache drive: keep at least 20 GB free.'],
