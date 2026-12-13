@@ -1284,6 +1284,7 @@ export default {
   "Apply the recommended settings for this PC": "이 PC에 권장 설정 적용",
   "Full prepares the most before play (best on 32 GB+). Balanced uses your play history. Fast saves time but may stutter in new areas.": "최고는 플레이 전에 가장 많이 준비합니다(32GB+ RAM에 적합). 균형은 이전 플레이 기록을 사용합니다. 빠르게는 시간을 줄이지만 새 지역에서 끊김이 있을 수 있습니다.",
   "Graphics not tuned for this PC": "이 PC에 맞게 그래픽이 조정되지 않았습니다",
+  "Graphics still differ from the recommendation for this PC. Apply recommended under Quick settings when you can.": "그래픽 설정이 아직 이 PC 권장 사항과 다릅니다. 가능할 때 빠른 설정에서 권장 적용을 누르세요.",
   "Loads faster but new areas may stutter the first time. Keep Off after a Full Prepare Shaders pass.": "로딩이 빨라지지만 새 지역에 처음 들어갈 때 잠시 끊길 수 있습니다. 셰이더 완전 준비 후에는 끈 상태로 두세요.",
   "Tune graphics": "그래픽 조정",
 } satisfies Record<string, string>

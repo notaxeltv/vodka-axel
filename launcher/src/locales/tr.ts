@@ -1071,6 +1071,7 @@ export default {
   "Apply the recommended settings for this PC": "Bu bilgisayar için önerilen ayarları uygula",
   "Full prepares the most before play (best on 32 GB+). Balanced uses your play history. Fast saves time but may stutter in new areas.": "Tam, oyun öncesinde en fazla hazırlığı yapar (32 GB+ RAM için en iyisi). Dengeli, oyun geçmişini kullanır. Hızlı zaman kazandırır ancak yeni bölgelerde takılmalar olabilir.",
   "Graphics not tuned for this PC": "Grafikler bu bilgisayar için ayarlanmamış",
+  "Graphics still differ from the recommendation for this PC. Apply recommended under Quick settings when you can.": "Grafik ayarları hâlâ bu bilgisayar için öneriden farklı. Mümkün olduğunda Hızlı ayarlar altından önerileni uygulayın.",
   "Loads faster but new areas may stutter the first time. Keep Off after a Full Prepare Shaders pass.": "Daha hızlı yüklenir ancak yeni bölgelere ilk girişte takılmalar olabilir. Tam Shader Hazırlığından sonra Kapalı bırakın.",
   "Tune graphics": "Grafikleri ayarla",
 } satisfies Record<string, string>

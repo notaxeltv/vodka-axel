@@ -1,3 +1,9 @@
+import {
+  presetDriftFromState,
+  recommendedPresetFromVram,
+  seriesXHighFgRisky,
+  seriesXNativeRisky,
+} from './hardwarePlan'
 import { needsMfgUnlocker, runtimePlan, vendor } from './runtimePlan'
 import { updateFrameMetrics } from './frameMetrics'
 import { renderMods, type ModChange, type ModList } from './mods'
@@ -143,6 +149,7 @@ let values: Values = {}
 let definitions = new Map<string, Definition>()
 let process: ProcessStatus | undefined
 let starting = false
+let presetDriftLaunchHinted = false
 let stopping = false
 let runtimeBusy = false
 let runtimeLoading = false
@@ -1318,12 +1325,14 @@ function renderXessBannerOnPlay(): string {
 }
 
 function presetDrift(): boolean {
-  if (seriesXNativeIsRisky() || seriesXHighFgIsRisky()) return true
-  const preset = recommendedPreset()
-  if (!preset) return false
-  if (config.launch.console !== preset.console) return true
-  if (preset.texture !== 'default' && settingValue('texture_detail') !== preset.texture) return true
-  return false
+  return presetDriftFromState({
+    console: config.launch.console,
+    textureDetail: settingValue('texture_detail'),
+    vramGiB: vramGiB(),
+    upscaler: settingValue('upscaler'),
+    upscalerMode: settingValue('upscaler_mode'),
+    frameGeneration: settingValue('frame_generation'),
+  })
 }
 
 function renderPresetDriftBannerOnPlay(): string {
@@ -1767,21 +1776,20 @@ function vramGiB(): number {
 }
 
 function seriesXNativeIsRisky(): boolean {
-  if (config.launch.console !== 'series-x') return false
-  const gb = vramGiB()
-  if (gb <= 0 || gb >= 14) return false
-  const up = settingValue('upscaler')
-  if (up !== 'dlss' && up !== 'default') return false
-  const mode = String(settingValue('upscaler_mode') ?? '').trim().toLowerCase()
-  return mode === 'native'
+  return seriesXNativeRisky({
+    console: config.launch.console,
+    vramGiB: vramGiB(),
+    upscaler: settingValue('upscaler'),
+    upscalerMode: settingValue('upscaler_mode'),
+  })
 }
 
 function seriesXHighFgIsRisky(): boolean {
-  if (config.launch.console !== 'series-x') return false
-  const gb = vramGiB()
-  if (gb <= 0 || gb >= 14) return false
-  const fg = String(settingValue('frame_generation') ?? '').trim().toLowerCase()
-  return fg === '3x' || fg === '4x'
+  return seriesXHighFgRisky({
+    console: config.launch.console,
+    vramGiB: vramGiB(),
+    frameGeneration: settingValue('frame_generation'),
+  })
 }
 
 function renderMidVramRiskCallouts(): string {
@@ -3400,6 +3408,14 @@ async function launchProcess(kind: ProcessKind): Promise<void> {
     await flushPendingWrites()
     if (needsCache && edit !== cacheEdit) return
     if (revision !== updateRevision || updateInstalling || !pathsReady(kind, pathStates)) return
+    if (kind === 'play' && !presetDriftLaunchHinted && presetDrift()) {
+      presetDriftLaunchHinted = true
+      setNotice(
+        t('Graphics still differ from the recommendation for this PC. Apply recommended under Quick settings when you can.'),
+        false,
+        [{ label: t('Apply recommended'), action: 'apply-best-preset', primary: true }],
+      )
+    }
     await invoke<void>('start_process', { config, kind, changes: {} })
   } catch (error) {
     telemetry.startedAt = null
@@ -3757,13 +3773,8 @@ let savesExtra: string | null = null
 let saveSourcesRequest = 0
 let saveSourcesNotice: typeof notice
 
-/** Mirrors `pcsetup::recommended_preset` (Rust): console and texture detail by VRAM. */
 function recommendedPreset(): { console: string; texture: string } | null {
-  const gb = vramGiB()
-  if (gb <= 0) return null
-  if (gb < 7) return { console: 'series-s', texture: '2 levels down' }
-  if (gb < 10) return { console: 'series-s', texture: 'default' }
-  return { console: 'series-x', texture: 'default' }
+  return recommendedPresetFromVram(vramGiB())
 }
 
 async function refreshSetup(): Promise<void> {

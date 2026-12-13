@@ -1071,6 +1071,7 @@ export default {
   "Apply the recommended settings for this PC": "Applica le impostazioni consigliate per questo PC",
   "Full prepares the most before play (best on 32 GB+). Balanced uses your play history. Fast saves time but may stutter in new areas.": "Completo prepara di più prima di giocare (ideale con 32 GB+ di RAM). Bilanciato usa la cronologia di gioco. Rapido fa risparmiare tempo ma può causare scatti nelle nuove aree.",
   "Graphics not tuned for this PC": "Grafica non ottimizzata per questo PC",
+  "Graphics still differ from the recommendation for this PC. Apply recommended under Quick settings when you can.": "La grafica non corrisponde ancora alla raccomandazione per questo PC. Applica « Consigliato » in Impostazioni rapide quando puoi.",
   "Loads faster but new areas may stutter the first time. Keep Off after a Full Prepare Shaders pass.": "Riduce i tempi di caricamento, ma la prima volta in una nuova zona può andare a scatti. Tienilo disattivato dopo una preparazione shader completa.",
   "Tune graphics": "Ottimizza grafica",
 } satisfies Record<string, string>

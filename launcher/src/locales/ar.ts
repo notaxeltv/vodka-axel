@@ -1071,6 +1071,7 @@ export default {
   "Apply the recommended settings for this PC": "تطبيق الإعدادات الموصى بها لهذا الجهاز",
   "Full prepares the most before play (best on 32 GB+). Balanced uses your play history. Fast saves time but may stutter in new areas.": "يجهّز «كامل» أكبر قدر قبل اللعب (الأفضل مع 32 غيغابايت+ من الذاكرة). يعتمد «متوازن» على ما لعبته سابقًا. يوفّر «سريع» الوقت لكن قد يزيد التقطّع في المناطق الجديدة.",
   "Graphics not tuned for this PC": "الرسوميات غير مضبوطة لهذا الجهاز",
+  "Graphics still differ from the recommendation for this PC. Apply recommended under Quick settings when you can.": "لا تزال إعدادات الرسوميات تختلف عن التوصية لهذا الجهاز. طبّق الموصى به من الإعدادات السريعة عندما تتمكن.",
   "Loads faster but new areas may stutter the first time. Keep Off after a Full Prepare Shaders pass.": "يسرّع التحميل، لكن قد تتقطع الحركة عند دخول مناطق جديدة لأول مرة. أبقِه مغلقًا بعد تجهيز شادرات كامل.",
   "Tune graphics": "ضبط الرسوميات",
 } satisfies Record<string, string>

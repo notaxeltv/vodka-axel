@@ -1327,6 +1327,7 @@ export default {
   "Apply the recommended settings for this PC": "Применить рекомендуемые настройки для этого ПК",
   "Full prepares the most before play (best on 32 GB+). Balanced uses your play history. Fast saves time but may stutter in new areas.": "Полная подготовка выполняет больше работы до игры (лучше при 32 ГБ+ ОЗУ). Режим «Баланс» учитывает прошлые сеансы. Быстрая подготовка экономит время, но в новых местах возможны рывки.",
   "Graphics not tuned for this PC": "Графика не настроена для этого ПК",
+  "Graphics still differ from the recommendation for this PC. Apply recommended under Quick settings when you can.": "Настройки графики всё ещё отличаются от рекомендации для этого ПК. Примените рекомендуемые в быстрых настройках, когда будет удобно.",
   "Loads faster but new areas may stutter the first time. Keep Off after a Full Prepare Shaders pass.": "Ускоряет загрузку, но при первом посещении новых мест возможны подтормаживания. Оставляйте выключенным после полной подготовки шейдеров.",
   "Tune graphics": "Настроить графику",
 } satisfies Record<string, string>

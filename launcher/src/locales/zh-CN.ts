@@ -1270,6 +1270,7 @@ export default {
   "Apply the recommended settings for this PC": "为本机应用推荐设置",
   "Full prepares the most before play (best on 32 GB+). Balanced uses your play history. Fast saves time but may stutter in new areas.": "完整模式在游戏前准备得最充分（32 GB+ 内存最佳）。平衡模式会参考游玩记录。快速模式节省时间，但进入新区域时可能更卡。",
   "Graphics not tuned for this PC": "图形未针对本机调优",
+  "Graphics still differ from the recommendation for this PC. Apply recommended under Quick settings when you can.": "图形设置仍与本机推荐不一致。方便时请在快捷设置中应用推荐方案。",
   "Loads faster but new areas may stutter the first time. Keep Off after a Full Prepare Shaders pass.": "加载更快，但首次进入新区域时可能会卡顿。完成一次完整着色器准备后请保持关闭。",
   "Tune graphics": "调优图形",
 } satisfies Record<string, string>
