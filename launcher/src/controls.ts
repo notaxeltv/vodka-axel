@@ -245,7 +245,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'subrenderWorkers',
     label: 'Rendering threads',
-    description: 'CPU threads used for rendering. Choose 5 to 8.',
+    description: 'CPU threads used for rendering. Use 8 on 16-core and larger CPUs (e.g. Ryzen 9 5950X).',
     control: 'select',
     choices: pairChoices('5', '6', '7', '8'),
   },

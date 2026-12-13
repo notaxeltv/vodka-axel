@@ -1716,7 +1716,34 @@ function renderFieldByKey(key: string): string {
   return ''
 }
 
+function vramGiB(): number {
+  return (hardware?.vramBytes ?? 0) / 2 ** 30
+}
+
+function seriesXNativeIsRisky(): boolean {
+  if (config.launch.console !== 'series-x') return false
+  const gb = vramGiB()
+  if (gb <= 0 || gb >= 14) return false
+  const up = settingValue('upscaler')
+  if (up !== 'dlss' && up !== 'default') return false
+  const mode = String(settingValue('upscaler_mode') ?? '').trim().toLowerCase()
+  return mode === 'native'
+}
+
 function renderUpscalingCallout(): string {
+  if (seriesXNativeIsRisky()) {
+    return `
+      <div class="callout" role="note">
+        <div class="callout-body">
+          <span class="callout-icon">${icons.info}</span>
+          <p class="callout-text">${tx('Native/DLAA on Series X is tight on ~12 GB cards (e.g. RTX 3080). Prefer DLSS Quality.')}</p>
+        </div>
+        <div class="callout-actions">
+          <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx('Switch to DLSS Quality')}</button>
+        </div>
+      </div>`
+  }
+
   const nvidia = isNvidiaGpu()
   const stack = dlssFgStackState()
 
@@ -3508,6 +3535,32 @@ function handleLaunchInput(target: HTMLInputElement | HTMLSelectElement, key: ke
 
 function applyBestPreset(): void {
   const nvidia = isNvidiaGpu()
+  const preset = recommendedPreset()
+  let launchChanged = false
+  if (preset && config.launch.console !== preset.console) {
+    config.launch.console = preset.console
+    launchChanged = true
+  }
+  if (
+    preset &&
+    preset.texture !== 'default' &&
+    settingValue('texture_detail') !== preset.texture
+  ) {
+    saveTitleSetting('texture_detail', preset.texture, t('Texture Detail'))
+  }
+  if (
+    hardware &&
+    hardware.logicalCores >= 16 &&
+    config.launch.subrenderWorkers < 8
+  ) {
+    config.launch.subrenderWorkers = 8
+    launchChanged = true
+  }
+  if (launchChanged) {
+    void saveConfig(
+      preset?.console === 'series-x' ? t('Console: Series X') : t('Recommended settings'),
+    ).catch(() => undefined)
+  }
   if (nvidia) {
     // RTX 50 has native MFG — never enable MFG-Unlocker there.
     if (needsMfgUnlocker(hardware)) {
@@ -3524,7 +3577,11 @@ function applyBestPreset(): void {
     values.frame_generation = '2x'
     values.frame_generator = 'dlss'
     values.reflex = 'on'
-    void flushSettingWrites(t('DLSS Quality + DLSS FG 2× + Reflex'))
+    const notice =
+      preset?.console === 'series-x'
+        ? t('Series X · DLSS Quality + FG 2×')
+        : t('DLSS Quality + DLSS FG 2× + Reflex')
+    void flushSettingWrites(notice)
   } else {
     pendingSettingWrites.upscaler = 'fsr'
     pendingSettingWrites.upscaler_mode = 'quality'
@@ -3604,11 +3661,11 @@ let saveSourcesNotice: typeof notice
 
 /** Mirrors `pcsetup::recommended_preset` (Rust): console and texture detail by VRAM. */
 function recommendedPreset(): { console: string; texture: string } | null {
-  const gb = (hardware?.vramBytes ?? 0) / 2 ** 30
+  const gb = vramGiB()
   if (gb <= 0) return null
   if (gb < 7) return { console: 'series-s', texture: '2 levels down' }
   if (gb < 11) return { console: 'series-s', texture: 'default' }
-  return null
+  return { console: 'series-x', texture: 'default' }
 }
 
 async function refreshSetup(): Promise<void> {
@@ -3649,6 +3706,7 @@ async function refreshPcChecks(): Promise<void> {
       config,
       console: config.launch.console,
       texture: settingValue('texture_detail'),
+      upscalerMode: settingValue('upscaler_mode'),
     })
   } catch (error) {
     setNotice(error, true)
@@ -3676,10 +3734,26 @@ async function applySetupFix(id: string): Promise<boolean> {
       if (preset) {
         if (config.launch.console !== preset.console) {
           config.launch.console = preset.console
-          await saveConfig(t('Console: Series S'))
+          await saveConfig(
+            t(preset.console === 'series-x' ? 'Console: Series X' : 'Console: Series S'),
+          )
         }
         if (preset.texture !== 'default' && settingValue('texture_detail') !== preset.texture) {
           saveTitleSetting('texture_detail', preset.texture, t('Texture Detail'))
+        }
+        if (preset.console === 'series-x' && isNvidiaGpu()) {
+          pendingSettingWrites.upscaler = 'dlss'
+          pendingSettingWrites.upscaler_mode = 'quality'
+          pendingSettingWrites.frame_generation = '2x'
+          pendingSettingWrites.frame_generator = 'dlss'
+          pendingSettingWrites.reflex = 'on'
+          values.upscaler = 'dlss'
+          values.upscaler_mode = 'quality'
+          values.frame_generation = '2x'
+          values.frame_generator = 'dlss'
+          values.reflex = 'on'
+          await flushSettingWrites(t('Series X · DLSS Quality + DLSS FG 2× + Reflex'))
+        } else if (preset.texture !== 'default') {
           await flushSettingWrites(t('Recommended settings'))
         }
       }

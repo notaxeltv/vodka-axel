@@ -58,8 +58,9 @@ impl Check {
 }
 
 /// Recommended console profile and texture detail for a card with
-/// `vram_gb` GB: Series S up to 10 GB, textures two levels down up to 6 GB
-/// (suggested, never forced: the Setup tab applies it on request).
+/// `vram_gb` GB: Series S up to 10 GB, Series X from 11 GB, textures two
+/// levels down up to 6 GB (suggested, never forced: the Setup tab applies it
+/// on request).
 pub fn recommended_preset(vram_gb: f64) -> Option<(&'static str, &'static str)> {
     if vram_gb <= 0.0 {
         None
@@ -68,8 +69,33 @@ pub fn recommended_preset(vram_gb: f64) -> Option<(&'static str, &'static str)> 
     } else if vram_gb < 11.0 {
         Some(("series-s", "default"))
     } else {
-        None
+        Some(("series-x", "default"))
     }
+}
+
+pub fn preset_matches(
+    want_console: &str,
+    want_texture: &str,
+    console: &str,
+    texture: &str,
+    vram_gb: f64,
+    upscaler_mode: &str,
+) -> bool {
+    if console != want_console {
+        return false;
+    }
+    if want_texture != "default" && texture != want_texture {
+        return false;
+    }
+    if want_console == "series-x"
+        && vram_gb > 0.0
+        && vram_gb < 14.0
+        && !upscaler_mode.trim().is_empty()
+        && upscaler_mode.trim().eq_ignore_ascii_case("native")
+    {
+        return false;
+    }
+    true
 }
 
 // ---------------------------------------------------------------------------
@@ -142,6 +168,7 @@ struct Facts {
     /// Hardware (non-software) adapters.
     adapters: usize,
     ram_gb: f64,
+    logical_cores: usize,
 }
 
 #[cfg(windows)]
@@ -194,12 +221,15 @@ fn facts() -> Facts {
             facts.ram_gb = memory.ullTotalPhys as f64 / (1u64 << 30) as f64;
         }
     }
+    facts.logical_cores = std::thread::available_parallelism().map_or(1, usize::from);
     facts
 }
 
 #[cfg(not(windows))]
 fn facts() -> Facts {
-    Facts::default()
+    let mut facts = Facts::default();
+    facts.logical_cores = std::thread::available_parallelism().map_or(1, usize::from);
+    facts
 }
 
 /// NVIDIA's version from the user-mode driver version `a.b.c.d` (e.g.
@@ -390,11 +420,13 @@ fn check_driver(facts: &Facts) -> Option<Check> {
     })
 }
 
-fn check_preset(facts: &Facts, console: &str, texture: &str) -> Option<Check> {
+fn check_preset(facts: &Facts, console: &str, texture: &str, upscaler_mode: &str) -> Option<Check> {
     let (want_console, want_texture) = recommended_preset(facts.vram_gb)?;
     let title = "Settings for your VRAM";
-    let ok = console == want_console && (want_texture == "default" || texture == want_texture);
-    let wanted = if want_texture == "default" {
+    let ok = preset_matches(want_console, want_texture, console, texture, facts.vram_gb, upscaler_mode);
+    let wanted = if want_console == "series-x" {
+        "Series X with DLSS Quality (avoid Native/DLAA on 12 GB cards; keep Frame Generation at 2×)".to_owned()
+    } else if want_texture == "default" {
         "Series S".to_owned()
     } else {
         "Series S and Texture Detail −2 levels (fixes textures staying black or blurry on 6 GB cards)".to_owned()
@@ -836,17 +868,25 @@ fn check_memory(facts: &Facts, cache_dir: &Path) -> Check {
             notes.push(format!("{free:.0} GB free on the shader cache drive."));
         }
     }
+    if facts.ram_gb >= 28.0
+        && facts.ram_gb <= 40.0
+        && facts.logical_cores >= 24
+    {
+        notes.push(
+            "Shader preparation caps near 8 workers on ~32 GB PCs — use 8 rendering threads on 16-core CPUs.".into(),
+        );
+    }
     Check::new("memory", title, status, notes.join(" "))
 }
 
 /// Every check, for the launcher's config and the settings it read.
-pub fn run_checks(config: &Config, root: &Path, console: &str, texture: &str) -> Vec<Check> {
+pub fn run_checks(config: &Config, root: &Path, console: &str, texture: &str, upscaler_mode: &str) -> Vec<Check> {
     let facts = facts();
     let procs = processes();
     let exe = &config.paths.larp_exe;
     let mut checks = vec![check_gpu(&facts)];
     checks.extend(check_driver(&facts));
-    checks.extend(check_preset(&facts, console, texture));
+    checks.extend(check_preset(&facts, console, texture, upscaler_mode));
     checks.push(check_pagefile(&facts));
     if let Some(reason) = crate::cpu::incompatibility(exe) {
         checks.push(Check::new("cpu", "CPU", Status::Bad, reason));
@@ -1033,8 +1073,17 @@ mod tests {
         assert_eq!(recommended_preset(5.9), Some(("series-s", "2 levels down")));
         assert_eq!(recommended_preset(8.0), Some(("series-s", "default")));
         assert_eq!(recommended_preset(10.0), Some(("series-s", "default")));
-        assert_eq!(recommended_preset(12.0), None);
+        assert_eq!(recommended_preset(12.0), Some(("series-x", "default")));
+        assert_eq!(recommended_preset(16.0), Some(("series-x", "default")));
         assert_eq!(recommended_preset(0.0), None);
+    }
+
+    #[test]
+    fn series_x_native_mismatches_on_12gb() {
+        assert!(preset_matches("series-x", "default", "series-x", "default", 12.0, "quality"));
+        assert!(!preset_matches("series-x", "default", "series-x", "default", 12.0, "native"));
+        assert!(preset_matches("series-x", "default", "series-x", "default", 12.0, ""));
+        assert!(preset_matches("series-x", "default", "series-x", "default", 16.0, "native"));
     }
 
     #[test]
