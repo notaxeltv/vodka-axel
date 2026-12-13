@@ -318,6 +318,7 @@ test('startup recovery renders localized notices and opens only the relevant des
     commitCapturedKey: token => calls.push(['binding', token]),
     t, esc, backendText, tx: (...args) => esc(t(...args)), icons: {}, notice: undefined,
     setupChecks: [{ fix: true }], isBulkSetupFix: () => true,
+    isMidVramDesktop: () => false, vramGiB: () => 12,
     config: { paths: { gameDir: 'F:/old', larpExe: 'F:/vodka.exe' }, launch: { dlssInt8: 'm-perf' } },
     pathFields: [{ key: 'gameDir', label: 'Game Folder' }], updateInstalling: false, updateRevision: 0,
     tab: 'Play', capturingBind: {}, runtimeBusy: false, runtimeRequest: 0, renderPane() {},
@@ -610,8 +611,16 @@ test('startup recovery renders localized notices and opens only the relevant des
   })
   assert.equal(heapPagefile.actions[0].action, 'disable-frame-generation')
   assert.equal(heapPagefile.actions[0].primary, true)
+  assert.ok(heapPagefile.actions.some(a => a.action === 'disable-mfg-unlocker'))
   assert.ok(heapPagefile.actions.some(a => a.action === 'setup-pagefile'))
   assert.ok(heapPagefile.actions.some(a => a.action === 'open-logs'))
+  state.config.launch.useMfgUnlocker = false
+  const heapNoMfg = state.refineFailureNotice({
+    message: 'Heap corruption (0xC0000374): overlays or Frame Generation can corrupt the process heap.',
+    startupError: null,
+  })
+  assert.ok(!heapNoMfg.actions.some(a => a.action === 'disable-mfg-unlocker'))
+  state.config.launch.useMfgUnlocker = true
   state.setupChecks = [
     { id: 'pagefile', fix: true, detail: 'Pagefile is custom.' },
     { id: 'overlays', status: 'warn', detail: 'Discord overlay is running.' },
@@ -689,6 +698,17 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.equal(vramOom.actions[0].primary, true)
   assert.equal(vramOom.actions[1].action, 'notice-open-graphics')
   assert.equal(vramOom.actions[2].action, 'enable-gpu-crash-diagnostics')
+  state.config.launch.resolution = '3840x2160'
+  state.isMidVramDesktop = () => true
+  const vramOom1440 = state.refineFailureNotice({ message: 'Out of VRAM (0xC0000409)', startupError: null })
+  assert.equal(vramOom1440.actions[0].action, 'switch-series-s')
+  assert.ok(vramOom1440.actions.some(a => a.action === 'set-resolution-1440'))
+  assert.ok(
+    vramOom1440.actions.findIndex(a => a.action === 'switch-series-s') <
+      vramOom1440.actions.findIndex(a => a.action === 'set-resolution-1440'),
+  )
+  state.isMidVramDesktop = () => false
+  state.config.launch.resolution = undefined
   state.config.launch.asyncCompute = true
   const gpuHang = state.refineFailureNotice({ message: 'GPU failure (0x887A0005)', startupError: null })
   assert.ok(gpuHang.actions.some(a => a.action === 'enable-gpu-crash-diagnostics'))
@@ -759,7 +779,16 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.equal(accessViolation.actions[0].primary, true)
   assert.ok(accessViolation.actions.some(a => a.action === 'disable-mfg-unlocker'))
   assert.ok(accessViolation.actions.some(a => a.action === 'disable-dlss-int8'))
+  assert.ok(accessViolation.actions.some(a => a.action === 'disable-native-mods'))
   assert.ok(accessViolation.actions.some(a => a.action === 'setup-pagefile'))
+  state.config.launch.disableNativeMods = true
+  const accessViolationNoMods = state.refineFailureNotice({
+    message:
+      'Crash (0xC0000005 access violation): Try Frame Generation Off or DLSS INT8 Off, ensure Windows pagefile is System Managed, and check crashes.log in Open Logs Folder.',
+    startupError: null,
+  })
+  assert.ok(!accessViolationNoMods.actions.some(a => a.action === 'disable-native-mods'))
+  state.config.launch.disableNativeMods = false
   state.config.launch.dlssInt8 = 'off'
   const accessViolationInt8Msg = state.refineFailureNotice({
     message: 'Crash (0xC0000005 access violation): dlss int8 provides frame generation',

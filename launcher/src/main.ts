@@ -713,6 +713,9 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     const heapActions: NoticeAction[] = [
       { label: t('Turn off Frame Generation'), action: 'disable-frame-generation', primary: true },
     ]
+    if (config.launch.useMfgUnlocker) {
+      heapActions.push({ label: t('Turn off built-in MFG-Unlocker'), action: 'disable-mfg-unlocker' })
+    }
     if (setupChecks.some(c => c.id === 'pagefile' && c.fix)) {
       heapActions.push({ label: 'Set Pagefile to System Managed', action: 'setup-pagefile' })
     }
@@ -876,6 +879,9 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       (int8 !== '' && int8 !== 'off')
     ) {
       avActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
+    }
+    if (!config.launch.disableNativeMods) {
+      avActions.push({ label: t('Turn off native mods'), action: 'disable-native-mods' })
     }
     if (setupChecks.some(c => c.id === 'pagefile' && c.fix)) {
       avActions.push({ label: 'Set Pagefile to System Managed', action: 'setup-pagefile' })
@@ -1061,6 +1067,14 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     const vramActions: NoticeAction[] = []
     if (config.launch.console === 'series-x') {
       vramActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
+    }
+    const hangResolution = String(config.launch.resolution ?? '')
+    if (
+      config.launch.console === 'series-x' &&
+      isMidVramDesktop(vramGiB()) &&
+      (hangResolution === '3840x2160' || hangResolution === '3840x2400')
+    ) {
+      vramActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
     }
     if (fg !== 'off' && fg !== 'default' && fg !== '0') {
       vramActions.push({
