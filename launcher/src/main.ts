@@ -568,6 +568,21 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (config.launch.console === 'series-x') {
       amdActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
     }
+    const amdFg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
+    if (amdFg !== 'off' && amdFg !== 'default' && amdFg !== '0') {
+      amdActions.push({
+        label: t('Turn off Frame Generation'),
+        action: 'disable-frame-generation',
+        primary: amdActions.length === 0,
+      })
+    }
+    if (setupChecks.some(c => c.id === 'pagefile' && c.fix)) {
+      amdActions.push({
+        label: 'Set Pagefile to System Managed',
+        action: 'setup-pagefile',
+        primary: amdActions.length === 0,
+      })
+    }
     amdActions.push({
       label: t('Get the latest AMD driver'),
       action: 'open-amd-driver',
@@ -765,9 +780,15 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     return { text: raw, actions: nvidiaFgActions }
   }
   if (/Heap corruption \(0xC0000374\)/i.test(raw)) {
-    const heapActions: NoticeAction[] = [
-      { label: t('Turn off Frame Generation'), action: 'disable-frame-generation', primary: true },
-    ]
+    const heapActions: NoticeAction[] = []
+    if (config.launch.console === 'series-x') {
+      heapActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
+    }
+    heapActions.push({
+      label: t('Turn off Frame Generation'),
+      action: 'disable-frame-generation',
+      primary: heapActions.length === 0,
+    })
     if (config.launch.useMfgUnlocker) {
       heapActions.push({ label: t('Turn off built-in MFG-Unlocker'), action: 'disable-mfg-unlocker' })
     }
@@ -838,6 +859,21 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       if (config.launch.console === 'series-x') {
         cppResetActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
       }
+      const cppResolution = String(config.launch.resolution ?? '')
+      if (
+        config.launch.console === 'series-x' &&
+        isMidVramDesktop(vramGiB()) &&
+        (cppResolution === '3840x2160' || cppResolution === '3840x2400')
+      ) {
+        cppResetActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
+      }
+      if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
+        cppResetActions.push({
+          label: t('Switch to FG 2×'),
+          action: 'apply-best-preset',
+          primary: cppResetActions.length === 0,
+        })
+      }
       const fg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
       if (fg !== 'off' && fg !== 'default' && fg !== '0') {
         cppResetActions.push({
@@ -845,6 +881,9 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
           action: 'disable-frame-generation',
           primary: cppResetActions.length === 0,
         })
+      }
+      if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
+        cppResetActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
       }
       if (config.launch.asyncCompute) {
         cppResetActions.push({
@@ -968,6 +1007,12 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     }
     if (setupChecks.some(c => c.id === 'pagefile' && c.fix)) {
       avActions.push({ label: 'Set Pagefile to System Managed', action: 'setup-pagefile' })
+    }
+    if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
+      avActions.push({ label: t('Turn on HAGS'), action: 'setup-hags' })
+    }
+    if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+      avActions.push({ label: t('Get the latest driver'), action: 'setup-driver' })
     }
     if (
       setupChecks.some(

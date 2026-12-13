@@ -521,6 +521,35 @@ test('startup recovery renders localized notices and opens only the relevant des
       cppGpuReset.actions.findIndex(a => a.action === 'setup-driver'),
   )
   assert.ok(cppGpuReset.actions.some(a => a.action === 'play-anyway'))
+  state.config.launch.resolution = '3840x2160'
+  state.isMidVramDesktop = () => true
+  state.seriesXHighFgIsRisky = () => true
+  state.fgWithVsyncIsRisky = () => true
+  const cppGpuResetMid = state.refineFailureNotice({
+    message:
+      'Play stopped on an error the game or a graphics component did not handle (0xE06D7363). The GPU driver reset (0x887A0005): update your graphics driver.',
+    startupError: null,
+  })
+  assert.ok(cppGpuResetMid.actions.some(a => a.action === 'set-resolution-1440'))
+  assert.ok(
+    cppGpuResetMid.actions.findIndex(a => a.action === 'switch-series-s') <
+      cppGpuResetMid.actions.findIndex(a => a.action === 'set-resolution-1440'),
+  )
+  assert.ok(cppGpuResetMid.actions.some(a => a.action === 'apply-best-preset'))
+  assert.equal(cppGpuResetMid.actions.find(a => a.action === 'apply-best-preset')?.label, 'Switch to FG 2×')
+  assert.ok(
+    cppGpuResetMid.actions.findIndex(a => a.action === 'apply-best-preset') <
+      cppGpuResetMid.actions.findIndex(a => a.action === 'disable-frame-generation'),
+  )
+  assert.ok(cppGpuResetMid.actions.some(a => a.action === 'disable-vsync'))
+  assert.ok(
+    cppGpuResetMid.actions.findIndex(a => a.action === 'disable-frame-generation') <
+      cppGpuResetMid.actions.findIndex(a => a.action === 'disable-vsync'),
+  )
+  state.isMidVramDesktop = () => false
+  state.seriesXHighFgIsRisky = () => false
+  state.fgWithVsyncIsRisky = () => false
+  state.config.launch.resolution = undefined
   state.setupChecks = [
     { id: 'nvprofile', fix: true, title: 'NVIDIA profile' },
     { id: 'hags', fix: true, title: 'HAGS' },
@@ -620,11 +649,32 @@ test('startup recovery renders localized notices and opens only the relevant des
   const amdCrashMessage =
     'Crash (0xC0000005 in AMD shader compiler): Update your AMD Radeon driver, try Series S, and share launcher.log if the crash repeats.'
   state.config.launch.console = 'series-x'
+  state.setupChecks = []
+  state.settingValue = () => 'off'
   const amdCrash = state.refineFailureNotice({ message: amdCrashMessage, startupError: null })
   assert.equal(amdCrash.actions[0].action, 'switch-series-s')
   assert.equal(amdCrash.actions[0].primary, true)
   assert.equal(amdCrash.actions[1].action, 'open-amd-driver')
   assert.ok(amdCrash.actions.some(a => a.action === 'open-logs'))
+  state.settingValue = key => (key === 'frame_generation' ? '2x' : 'off')
+  state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
+  const amdCrashFgPagefile = state.refineFailureNotice({ message: amdCrashMessage, startupError: null })
+  assert.equal(amdCrashFgPagefile.actions[0].action, 'switch-series-s')
+  assert.ok(amdCrashFgPagefile.actions.some(a => a.action === 'disable-frame-generation'))
+  assert.ok(amdCrashFgPagefile.actions.some(a => a.action === 'setup-pagefile'))
+  assert.ok(
+    amdCrashFgPagefile.actions.findIndex(a => a.action === 'switch-series-s') <
+      amdCrashFgPagefile.actions.findIndex(a => a.action === 'disable-frame-generation'),
+  )
+  assert.ok(
+    amdCrashFgPagefile.actions.findIndex(a => a.action === 'disable-frame-generation') <
+      amdCrashFgPagefile.actions.findIndex(a => a.action === 'setup-pagefile'),
+  )
+  assert.ok(
+    amdCrashFgPagefile.actions.findIndex(a => a.action === 'setup-pagefile') <
+      amdCrashFgPagefile.actions.findIndex(a => a.action === 'open-amd-driver'),
+  )
+  state.settingValue = () => 'off'
   state.config.launch.useMfgUnlocker = true
   state.setupChecks = [{ id: 'driver', fix: true, title: 'Driver' }]
   const nvidiaFgDriver = state.refineFailureNotice({
@@ -664,16 +714,32 @@ test('startup recovery renders localized notices and opens only the relevant des
   })
   assert.ok(nvidiaFgOverlays.actions.some(a => a.action === 'notice-open-setup'))
   assert.equal(nvidiaFgOverlays.actions[0].action, 'setup-hags')
+  state.config.launch.console = 'series-x'
   state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
   const heapPagefile = state.refineFailureNotice({
     message: 'Heap corruption (0xC0000374): overlays or Frame Generation can corrupt the process heap.',
     startupError: null,
   })
-  assert.equal(heapPagefile.actions[0].action, 'disable-frame-generation')
+  assert.equal(heapPagefile.actions[0].action, 'switch-series-s')
   assert.equal(heapPagefile.actions[0].primary, true)
+  assert.ok(heapPagefile.actions.some(a => a.action === 'disable-frame-generation'))
+  assert.ok(
+    heapPagefile.actions.findIndex(a => a.action === 'switch-series-s') <
+      heapPagefile.actions.findIndex(a => a.action === 'disable-frame-generation'),
+  )
+  assert.ok(!heapPagefile.actions.find(a => a.action === 'disable-frame-generation')?.primary)
   assert.ok(heapPagefile.actions.some(a => a.action === 'disable-mfg-unlocker'))
   assert.ok(heapPagefile.actions.some(a => a.action === 'setup-pagefile'))
   assert.ok(heapPagefile.actions.some(a => a.action === 'open-logs'))
+  state.config.launch.console = 'series-s'
+  const heapSeriesS = state.refineFailureNotice({
+    message: 'Heap corruption (0xC0000374): overlays or Frame Generation can corrupt the process heap.',
+    startupError: null,
+  })
+  assert.equal(heapSeriesS.actions[0].action, 'disable-frame-generation')
+  assert.equal(heapSeriesS.actions[0].primary, true)
+  assert.ok(!heapSeriesS.actions.some(a => a.action === 'switch-series-s'))
+  state.config.launch.console = 'series-x'
   state.config.launch.useMfgUnlocker = false
   const heapNoMfg = state.refineFailureNotice({
     message: 'Heap corruption (0xC0000374): overlays or Frame Generation can corrupt the process heap.',
@@ -689,8 +755,9 @@ test('startup recovery renders localized notices and opens only the relevant des
     message: 'Heap corruption (0xC0000374): overlays or Frame Generation can corrupt the process heap.',
     startupError: null,
   })
-  assert.equal(heapOverlays.actions[0].action, 'disable-frame-generation')
+  assert.equal(heapOverlays.actions[0].action, 'switch-series-s')
   assert.equal(heapOverlays.actions[0].primary, true)
+  assert.ok(heapOverlays.actions.some(a => a.action === 'disable-frame-generation'))
   assert.ok(heapOverlays.actions.some(a => a.action === 'setup-pagefile'))
   assert.ok(heapOverlays.actions.some(a => a.action === 'open-logs'))
   assert.ok(heapOverlays.actions.some(a => a.action === 'notice-open-setup'))
@@ -932,6 +999,8 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.ok(accessViolationInt8Msg.actions.some(a => a.action === 'setup-pagefile'))
   state.setupChecks = [
     { id: 'pagefile', fix: true, detail: 'Pagefile is custom.' },
+    { id: 'hags', fix: true, title: 'HAGS' },
+    { id: 'driver', fix: true, title: 'Driver' },
     { id: 'overlays', status: 'warn', detail: 'Discord overlay is running.' },
   ]
   const accessViolationOverlays = state.refineFailureNotice({
@@ -939,9 +1008,19 @@ test('startup recovery renders localized notices and opens only the relevant des
     startupError: null,
   })
   assert.ok(accessViolationOverlays.actions.some(a => a.action === 'setup-pagefile'))
+  assert.ok(accessViolationOverlays.actions.some(a => a.action === 'setup-hags'))
+  assert.ok(accessViolationOverlays.actions.some(a => a.action === 'setup-driver'))
   assert.ok(accessViolationOverlays.actions.some(a => a.action === 'notice-open-setup'))
   assert.ok(
     accessViolationOverlays.actions.findIndex(a => a.action === 'setup-pagefile') <
+      accessViolationOverlays.actions.findIndex(a => a.action === 'setup-hags'),
+  )
+  assert.ok(
+    accessViolationOverlays.actions.findIndex(a => a.action === 'setup-hags') <
+      accessViolationOverlays.actions.findIndex(a => a.action === 'setup-driver'),
+  )
+  assert.ok(
+    accessViolationOverlays.actions.findIndex(a => a.action === 'setup-driver') <
       accessViolationOverlays.actions.findIndex(a => a.action === 'notice-open-setup'),
   )
   state.config.launch.useMfgUnlocker = false
