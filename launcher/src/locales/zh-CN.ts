@@ -1282,4 +1282,9 @@ export default {
   "Series X · XeSS Quality + FG 2×": "Series X · XeSS 质量 + FG 2×",
   "XeSS Quality + XeSS FG 2×": "XeSS 质量 + XeSS FG 2×",
   "Series X with XeSS Quality (avoid Native on 12 GB cards; keep Frame Generation at 2×)": "Series X + XeSS 质量（12 GB 显卡避免原生，帧生成保持 2×）",
+  "VRAM unknown": "显存未知",
+  "Open Storage settings": "打开存储设置",
+  "Laptop GPUs share TGP with the display — prefer Series S or Quality upscaling if thermals or battery suffer.": "笔记本 GPU 与屏幕共享 TGP——若发热或续航受影响，请优先使用 Series S 或画质级升频。",
+  "Opened Storage settings — free at least 20 GB on the pagefile drive.": "已打开存储设置——请在页面文件所在磁盘至少腾出 20 GB。",
+  "{0} · VRAM unknown (DXGI reported 0 GB). Series profile recommendations need a real VRAM reading.": "{0} · 显存未知（DXGI 报告为 0 GB）。Series 配置建议需要真实的显存读数。",
 } satisfies Record<string, string>

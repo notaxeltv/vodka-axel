@@ -273,6 +273,23 @@ function isIntelGpu(): boolean {
   return vendor(hardware) === 'intel'
 }
 
+function isLaptopGpu(): boolean {
+  return /laptop|mobile|max-q|max-p|notebook/i.test(hardware?.gpu ?? '')
+}
+
+function vramUnknown(): boolean {
+  return Boolean(hardware) && hardware!.vramBytes === 0
+}
+
+function gpuFactDot(): string {
+  if (!hardware) return 'hollow'
+  if (vramUnknown()) return 'warn'
+  const kind = vendor(hardware)
+  if (kind === 'nvidia') return 'ok'
+  if (kind === 'amd' || kind === 'intel') return 'hollow'
+  return 'warn'
+}
+
 function gpuKind() {
   return vendor(hardware)
 }
@@ -479,6 +496,19 @@ function setNotice(text?: unknown, error = false, actions?: NoticeAction[]): voi
   const recovery = primary === 'notice-open-runtimes' || primary === 'notice-pick-game'
   // Keep a repeated status from replacing a focused button or scrolling again.
   if (recovery && notice?.actions?.[0]?.action === primary && notice.text === text) return
+  // Background errors must not wipe Play / Setup CTAs (play-anyway, apply, notice-*, setup-*).
+  if (
+    error &&
+    !actions?.length &&
+    notice?.actions?.some(a =>
+      a.action === 'play-anyway' ||
+      a.action === 'apply-best-preset' ||
+      a.action.startsWith('notice-') ||
+      a.action.startsWith('setup-'),
+    )
+  ) {
+    return
+  }
   notice = text === undefined || text === '' ? undefined : { text: String(text), error, actions }
   renderNotice()
   if (recovery) el('notice')?.scrollIntoView({ block: 'nearest' })
@@ -526,6 +556,17 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
           { label: 'Set Pagefile to System Managed', action: 'setup-pagefile', primary: true },
           { label: 'Open PC Setup', action: 'notice-open-setup' },
           { label: 'Open Logs Folder', action: 'open-logs' },
+        ],
+      }
+    }
+    const space = setupChecks.find(c => c.id === 'pagefile-space')
+    if (space?.fix) {
+      return {
+        text: t('Windows ran out of virtual memory (os error 1455). Commit limit was exhausted. {0}', backendText(space.detail)),
+        actions: [
+          { label: t('Open Storage settings'), action: 'setup-pagefile-space', primary: true },
+          { label: t('Open PC Setup'), action: 'notice-open-setup' },
+          { label: t('Open Logs Folder'), action: 'open-logs' },
         ],
       }
     }
@@ -1350,6 +1391,7 @@ function renderXessBannerOnPlay(): string {
 }
 
 function presetDrift(): boolean {
+  if (vramUnknown()) return true
   const stack = dlssFgStackState()
   const nvidia = isNvidiaGpu()
   return presetDriftFromState({
@@ -1424,11 +1466,13 @@ function renderQuickGraphicsInner(): string {
       ${row(
         t('Console profile'),
         recommendedPreset()?.console === 'series-x'
-          ? isNvidiaGpu()
-            ? t('~10 GB+ VRAM: Series X with DLSS Quality is the usual sweet spot.')
-            : isIntelGpu()
-              ? t('~10 GB+ VRAM: Series X with XeSS Quality is the usual sweet spot.')
-              : t('~10 GB+ VRAM: Series X with FSR Quality is the usual sweet spot.')
+          ? isLaptopGpu()
+            ? t('Laptop GPUs share TGP with the display — prefer Series S or Quality upscaling if thermals or battery suffer.')
+            : isNvidiaGpu()
+              ? t('~10 GB+ VRAM: Series X with DLSS Quality is the usual sweet spot.')
+              : isIntelGpu()
+                ? t('~10 GB+ VRAM: Series X with XeSS Quality is the usual sweet spot.')
+                : t('~10 GB+ VRAM: Series X with FSR Quality is the usual sweet spot.')
           : t('Series S uses less video memory. Series X shows more detail.'),
         renderSegmentedHtml('option', 'console', config.launch.console, [
           { value: 'series-s', label: 'Series S' },
@@ -1472,7 +1516,11 @@ function updateQuickGraphics(): void {
 
 function renderFactsBarInner(): string {
   const gpuShort = compactGpuName(hardware?.gpu)
-  const vram = hardware?.vramBytes != null ? formatBytes(hardware.vramBytes) : ''
+  const vram = vramUnknown()
+    ? t('VRAM unknown')
+    : hardware?.vramBytes != null && hardware.vramBytes > 0
+      ? formatBytes(hardware.vramBytes)
+      : ''
   const gpuLine = vram ? `${gpuShort} · ${vram}` : gpuShort
   const gameName = config.paths.gameDir ? baseName(config.paths.gameDir) : t('Not set')
   const { verified: verifiedCount, recommended, pending } = selectedRuntimes()
@@ -1486,7 +1534,7 @@ function renderFactsBarInner(): string {
 
   return `
     <span class="fact-item" title="${esc(hardware?.gpu ?? '')}">
-      <span class="dot ok"></span>
+      <span class="dot ${gpuFactDot()}"></span>
       <span>${esc(gpuLine)}</span>
     </span>
     <button type="button" class="fact-item clickable" id="fact-game" data-jump-settings="game" data-focus-path="gameDir" title="${esc(config.paths.gameDir)}">
@@ -3965,7 +4013,7 @@ async function applySetupFix(id: string): Promise<boolean> {
 
 // Opening links and removing files require an explicit click on their own row.
 function isBulkSetupFix(check: SetupCheck): boolean {
-  return Boolean(check.fix) && !['gpu', 'driver', 'shaders'].includes(check.id)
+  return Boolean(check.fix) && !['gpu', 'driver', 'shaders', 'pagefile-space'].includes(check.id)
 }
 
 async function applyAllSetupFixes(): Promise<void> {
@@ -4316,6 +4364,13 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
         const ok = await applySetupFix('pagefile')
         await refreshSetup()
         setNotice(setupResults.pagefile, !ok)
+      }
+      break
+    case 'setup-pagefile-space':
+      if (setupChecks.some(c => c.id === 'pagefile-space' && c.fix)) {
+        const ok = await applySetupFix('pagefile-space')
+        await refreshSetup()
+        setNotice(setupResults['pagefile-space'], !ok)
       }
       break
     case 'setup-hags':

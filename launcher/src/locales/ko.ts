@@ -1296,4 +1296,9 @@ export default {
   "Series X · XeSS Quality + FG 2×": "Series X · XeSS 품질 + FG 2×",
   "XeSS Quality + XeSS FG 2×": "XeSS 품질 + XeSS FG 2×",
   "Series X with XeSS Quality (avoid Native on 12 GB cards; keep Frame Generation at 2×)": "Series X + XeSS 품질 (12 GB 카드에서는 네이티브 피하기, 프레임 생성 2× 유지)",
+  "VRAM unknown": "VRAM 알 수 없음",
+  "Open Storage settings": "저장소 설정 열기",
+  "Laptop GPUs share TGP with the display — prefer Series S or Quality upscaling if thermals or battery suffer.": "노트북 GPU는 디스플레이와 TGP를 공유합니다. 발열이나 배터리에 부담이 되면 Series S 또는 Quality 업스케일링을 권장합니다.",
+  "Opened Storage settings — free at least 20 GB on the pagefile drive.": "저장소 설정을 열었습니다. 페이지 파일이 있는 드라이브에서 최소 20 GB를 확보하세요.",
+  "{0} · VRAM unknown (DXGI reported 0 GB). Series profile recommendations need a real VRAM reading.": "{0} · VRAM 알 수 없음(DXGI가 0 GB로 보고). Series 프로필 추천에는 실제 VRAM 값이 필요합니다.",
 } satisfies Record<string, string>

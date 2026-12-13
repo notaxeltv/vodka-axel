@@ -1083,4 +1083,9 @@ export default {
   "Series X · XeSS Quality + FG 2×": "Series X · جودة XeSS + FG 2×",
   "XeSS Quality + XeSS FG 2×": "جودة XeSS + XeSS FG 2×",
   "Series X with XeSS Quality (avoid Native on 12 GB cards; keep Frame Generation at 2×)": "Series X مع جودة XeSS (تجنّب الأصلي على بطاقات 12 غيغابايت؛ أبقِ توليد الإطارات على 2×)",
+  "VRAM unknown": "VRAM غير معروف",
+  "Open Storage settings": "فتح إعدادات التخزين",
+  "Laptop GPUs share TGP with the display — prefer Series S or Quality upscaling if thermals or battery suffer.": "وحدات GPU في الحواسيب المحمولة تشارك TGP مع الشاشة — فضّل Series S أو ترقية الجودة إذا ارتفعت الحرارة أو تأثرت البطارية.",
+  "Opened Storage settings — free at least 20 GB on the pagefile drive.": "تم فتح إعدادات التخزين — حرّر 20 غيغابايت على الأقل على محرك ملف الترحيل.",
+  "{0} · VRAM unknown (DXGI reported 0 GB). Series profile recommendations need a real VRAM reading.": "{0} · VRAM غير معروف (أبلغت DXGI عن 0 غيغابايت). توصيات ملف Series تحتاج قراءة VRAM حقيقية.",
 } satisfies Record<string, string>

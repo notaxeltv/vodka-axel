@@ -1324,4 +1324,9 @@ export default {
   "Series X · XeSS Quality + FG 2×": "Series X · XeSS 畫質 + FG 2×",
   "XeSS Quality + XeSS FG 2×": "XeSS 畫質 + XeSS FG 2×",
   "Series X with XeSS Quality (avoid Native on 12 GB cards; keep Frame Generation at 2×)": "Series X + XeSS 畫質（12 GB 顯示卡避免原生，影格生成維持 2×）",
+  "VRAM unknown": "視訊記憶體未知",
+  "Open Storage settings": "開啟儲存設定",
+  "Laptop GPUs share TGP with the display — prefer Series S or Quality upscaling if thermals or battery suffer.": "筆記型電腦 GPU 會與螢幕共用 TGP——若過熱或影響電池，請優先使用 Series S 或畫質級升頻。",
+  "Opened Storage settings — free at least 20 GB on the pagefile drive.": "已開啟儲存設定——請在分頁檔所在磁碟至少騰出 20 GB。",
+  "{0} · VRAM unknown (DXGI reported 0 GB). Series profile recommendations need a real VRAM reading.": "{0} · 視訊記憶體未知（DXGI 回報 0 GB）。Series 設定檔建議需要真實的視訊記憶體讀數。",
 } satisfies Record<string, string>

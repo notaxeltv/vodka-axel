@@ -457,13 +457,14 @@ fn check_pagefile(facts: &Facts) -> Check {
                 && free < 20.0
             {
                 Check::new(
-                    "pagefile",
+                    "pagefile-space",
                     title,
                     Status::Warn,
                     format!(
                         "System managed, but only {free:.1} GB free on {drive} — Windows needs ~20 GB free to grow the pagefile or the game can crash with os error 1455."
                     ),
                 )
+                .fix("Open Storage settings", false, false)
             } else {
                 Check::new("pagefile", title, Status::Ok, "System managed: Windows grows it when the game needs more memory.")
             }
@@ -492,6 +493,17 @@ fn check_gpu(facts: &Facts) -> Check {
     let title = "Graphics card";
     if facts.gpu.is_empty() {
         return Check::new("gpu", title, Status::Info, "Could not be read.");
+    }
+    if facts.vram_gb <= 0.0 {
+        return Check::new(
+            "gpu",
+            title,
+            Status::Warn,
+            format!(
+                "{} · VRAM unknown (DXGI reported 0 GB). Series profile recommendations need a real VRAM reading.",
+                facts.gpu
+            ),
+        );
     }
     let vram = format!("{} · {:.0} GB VRAM", facts.gpu, facts.vram_gb);
     match facts.vendor {
@@ -1065,6 +1077,17 @@ pub fn apply(id: &str, config: &Config, root: &Path) -> Result<String> {
                 "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management' -Name PagingFiles -Type MultiString -Value '{drive}\\pagefile.sys 0 0'"
             ))?;
             Ok("Pagefile set to System Managed. Restart Windows to apply it.".into())
+        }
+        "pagefile-space" => {
+            let explorer = std::env::var_os("WINDIR")
+                .map(PathBuf::from)
+                .context("The Windows folder could not be located")?
+                .join("explorer.exe");
+            command(explorer)
+                .arg("ms-settings:storagesense")
+                .spawn()
+                .context("Opening Storage settings")?;
+            Ok("Opened Storage settings — free at least 20 GB on the pagefile drive.".into())
         }
         "hags" => {
             elevated_powershell(

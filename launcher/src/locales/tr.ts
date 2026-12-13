@@ -1083,4 +1083,9 @@ export default {
   "Series X · XeSS Quality + FG 2×": "Series X · XeSS Kalite + FG 2×",
   "XeSS Quality + XeSS FG 2×": "XeSS Kalite + XeSS FG 2×",
   "Series X with XeSS Quality (avoid Native on 12 GB cards; keep Frame Generation at 2×)": "Series X + XeSS Kalite (12 GB kartlarda Yerel’den kaçının; kare üretimini 2× tutun)",
+  "VRAM unknown": "VRAM bilinmiyor",
+  "Open Storage settings": "Depolama ayarlarını aç",
+  "Laptop GPUs share TGP with the display — prefer Series S or Quality upscaling if thermals or battery suffer.": "Dizüstü GPU’ları TGP’yi ekranla paylaşır — ısınma veya pil sorununda Series S ya da Quality yükseltmeyi tercih edin.",
+  "Opened Storage settings — free at least 20 GB on the pagefile drive.": "Depolama ayarları açıldı — disk belleği dosyasının bulunduğu sürücüde en az 20 GB boşaltın.",
+  "{0} · VRAM unknown (DXGI reported 0 GB). Series profile recommendations need a real VRAM reading.": "{0} · VRAM bilinmiyor (DXGI 0 GB bildirdi). Series profil önerileri için gerçek bir VRAM değeri gerekir.",
 } satisfies Record<string, string>
