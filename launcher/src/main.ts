@@ -1767,6 +1767,32 @@ function renderGpuPreferenceBannerOnPlay(): string {
     </div>`
 }
 
+function renderAmdGpuBannerOnPlay(): string {
+  if (gpuKind() !== 'amd') return ''
+  const check = setupChecks.find(c => c.id === 'gpu')
+  const sub = check?.detail
+    ? backendText(check.detail)
+    : tx('AMD Radeon is experimental. Prefer Series S, keep the driver current, and close overlays. Shader-compiler crashes (0xC0000005) are often fixed that way.')
+  const seriesX = config.launch.console === 'series-x'
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('AMD Radeon (Experimental)')}</strong>
+          <span class="mfg-inline-sub">${esc(sub)}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        ${
+          seriesX
+            ? `<button type="button" class="btn sm primary" data-action="switch-series-s">${tx('Switch to Series S')}</button>`
+            : `<button type="button" class="btn sm primary" data-action="open-amd-driver">${tx('Get the latest AMD driver')}</button>`
+        }
+      </div>
+    </div>`
+}
+
 function renderDualSenseBannerOnPlay(): string {
   if (config.launch.dsInput !== 'native') return ''
   return `
@@ -1949,6 +1975,7 @@ function renderQuickGraphicsInner(): string {
     ${renderNvidiaDriverBannerOnPlay()}
     ${renderNvprofileBannerOnPlay()}
     ${renderGpuPreferenceBannerOnPlay()}
+    ${renderAmdGpuBannerOnPlay()}
     ${renderOverlayRemapperBannerOnPlay()}
     ${renderDualSenseBannerOnPlay()}
     ${renderMfgBannerOnPlay()}`

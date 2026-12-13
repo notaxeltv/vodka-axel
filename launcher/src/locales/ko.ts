@@ -445,6 +445,7 @@ export default {
   "Get the latest driver": "최신 드라이버 받기",
   "Switch to Series S": "Series S로 전환",
   "Get the latest AMD driver": "최신 AMD 드라이버 받기",
+  "AMD Radeon is experimental. Prefer Series S, keep the driver current, and close overlays. Shader-compiler crashes (0xC0000005) are often fixed that way.": "AMD Radeon은 실험적입니다. Series S를 쓰고 드라이버를 최신으로 유지하며 오버레이를 닫으세요. 셰이더 컴파일러 충돌(0xC0000005)은 대개 그렇게 해결됩니다.",
   "Switched to Series S. Try Prepare Shaders again.": "Series S로 전환했습니다. Prepare Shaders를 다시 실행하세요.",
   "Opened the AMD driver download page.": "AMD 드라이버 다운로드 페이지를 열었습니다.",
   "Global illumination quality": "전역 조명 품질",

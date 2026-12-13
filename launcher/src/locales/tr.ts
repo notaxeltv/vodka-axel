@@ -396,6 +396,7 @@ export default {
   "Get the latest driver": "En son sürücüyü indir",
   "Switch to Series S": "Series S’ye geç",
   "Get the latest AMD driver": "En son AMD sürücüsünü indir",
+  "AMD Radeon is experimental. Prefer Series S, keep the driver current, and close overlays. Shader-compiler crashes (0xC0000005) are often fixed that way.": "AMD Radeon deneyseldir. Series S kullanın, sürücüyü güncel tutun, katmanları kapatın. Gölgelendirici derleyici çökmeleri (0xC0000005) çoğu zaman böyle düzelir.",
   "Switched to Series S. Try Prepare Shaders again.": "Series S’ye geçildi. Prepare Shaders’ı yeniden çalıştırın.",
   "Opened the AMD driver download page.": "AMD sürücü indirme sayfası açıldı.",
   "Global illumination quality": "Genel aydınlatma kalitesi",

@@ -420,6 +420,7 @@ export default {
   "Get the latest driver": "Baixar o driver mais recente",
   "Switch to Series S": "Mudar para Series S",
   "Get the latest AMD driver": "Baixar o driver AMD mais recente",
+  "AMD Radeon is experimental. Prefer Series S, keep the driver current, and close overlays. Shader-compiler crashes (0xC0000005) are often fixed that way.": "AMD Radeon é experimental. Prefira Series S, mantenha o driver atualizado e feche overlays. Travamentos do compilador de shaders (0xC0000005) costumam se resolver assim.",
   "Switched to Series S. Try Prepare Shaders again.": "Alterado para Series S. Execute Prepare Shaders novamente.",
   "Opened the AMD driver download page.": "Página de download do driver AMD aberta.",
   "Global illumination quality": "Qualidade da iluminação global",

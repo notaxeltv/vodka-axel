@@ -452,6 +452,7 @@ export default {
   "Get the latest driver": "獲取最新驅動",
   "Switch to Series S": "切換到 Series S",
   "Get the latest AMD driver": "獲取最新 AMD 驅動",
+  "AMD Radeon is experimental. Prefer Series S, keep the driver current, and close overlays. Shader-compiler crashes (0xC0000005) are often fixed that way.": "AMD Radeon 仍為實驗性支援。請優先 Series S、保持驅動最新並關閉疊加層。著色器編譯器當機（0xC0000005）常因此消失。",
   "Switched to Series S. Try Prepare Shaders again.": "已切換到 Series S。請再次執行 Prepare Shaders。",
   "Opened the AMD driver download page.": "已開啟 AMD 驅動下載頁面。",
   "Global illumination quality": "全域光照品質",

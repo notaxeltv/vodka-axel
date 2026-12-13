@@ -959,8 +959,25 @@ const REMAPPERS: &[(&str, &str)] = &[
     ("x360ce.exe", "x360ce"),
     ("joytokey.exe", "JoyToKey"),
     ("antimicrox.exe", "AntiMicroX"),
+    ("betterjoy.exe", "BetterJoy"),
+    ("betterjoyforcemu.exe", "BetterJoy"),
 ];
-const OVERLAYS: &[(&str, &str)] = &[("rtss.exe", "RivaTuner Statistics Server"), ("msiafterburner.exe", "MSI Afterburner")];
+const OVERLAYS: &[(&str, &str)] = &[
+    ("rtss.exe", "RivaTuner Statistics Server"),
+    ("msiafterburner.exe", "MSI Afterburner"),
+    ("discord.exe", "Discord"),
+    ("discordptb.exe", "Discord"),
+    ("discordcanary.exe", "Discord"),
+    ("nvidia overlay.exe", "NVIDIA Overlay"),
+    ("nvidia share.exe", "GeForce Experience"),
+    ("gameoverlayui.exe", "Steam Overlay"),
+    ("gameoverlayui64.exe", "Steam Overlay"),
+    ("overwolf.exe", "Overwolf"),
+    ("gamebar.exe", "Xbox Game Bar"),
+    ("xboxgamebar.exe", "Xbox Game Bar"),
+    ("obs64.exe", "OBS"),
+    ("obs32.exe", "OBS"),
+];
 
 fn running(list: &[(&str, &'static str)], procs: &[String]) -> Vec<&'static str> {
     let mut found: Vec<&'static str> = list.iter().filter(|(exe, _)| procs.iter().any(|p| p == exe)).map(|(_, n)| *n).collect();
