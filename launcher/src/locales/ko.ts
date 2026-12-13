@@ -650,6 +650,7 @@ export default {
   "No native mods found.": "네이티브 모드를 찾을 수 없습니다.",
   "No saves found in that folder (looked for data\\7952987A\\saves).": "해당 폴더에서 세이브를 찾지 못했습니다 (data\\7952987A\\saves 확인됨).",
   "None running. If buttons still feel swapped, turn off Steam Input for VODKA (when added to Steam) and the controller's own remap app (e.g. SCUF).": "실행 중인 리매퍼가 없습니다. 버튼이 여전히 바뀌어 입력된다면 Steam 입력(VODKA를 Steam에 추가한 경우) 및 컨트롤러 전용 앱(예: SCUF)을 꺼 보세요.",
+  "Not needed: this GPU has DLSS Multi Frame Generation (up to 4×) built in.": "필요 없음: 이 GPU에는 DLSS 멀티 프레임 생성(최대 4×)이 내장되어 있습니다.",
   "Not available": "사용할 수 없음",
   "Not checked": "미확인",
   "Not configured": "미지정",

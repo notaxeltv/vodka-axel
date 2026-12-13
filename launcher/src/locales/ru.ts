@@ -671,6 +671,7 @@ export default {
   "No native mods found.": "Нативные моды не найдены.",
   "No saves found in that folder (looked for data\\7952987A\\saves).": "В этой папке нет сохранений (проверен путь data\\7952987A\\saves).",
   "None running. If buttons still feel swapped, turn off Steam Input for VODKA (when added to Steam) and the controller's own remap app (e.g. SCUF).": "Такие программы не запущены. Если кнопки по-прежнему перепутаны, отключите Steam Input для VODKA (если добавили её в Steam) и приложение переназначения геймпада, например SCUF.",
+  "Not needed: this GPU has DLSS Multi Frame Generation (up to 4×) built in.": "Не требуется. У этой видеокарты есть встроенная многокадровая генерация DLSS (до 4×).",
   "Not available": "Недоступно",
   "Not checked": "Не проверено",
   "Not configured": "Требуется настройка",

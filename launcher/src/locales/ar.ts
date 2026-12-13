@@ -565,6 +565,7 @@ export default {
   "No native mods found.": "لم يُعثر على تعديلات DLL أو ASI.",
   "No saves found in that folder (looked for data\\7952987A\\saves).": "لا توجد ملفات حفظ في هذا المجلد (مسار البحث: data\\7952987A\\saves).",
   "None running. If buttons still feel swapped, turn off Steam Input for VODKA (when added to Steam) and the controller's own remap app (e.g. SCUF).": "لا يعمل أي منها حاليًا. إذا ظلت وظائف الأزرار متبادلة، فعطّل Steam Input لـ VODKA إن أضفته إلى Steam، وأغلق تطبيق إعادة تعيين أزرار وحدة التحكم مثل SCUF.",
+  "Not needed: this GPU has DLSS Multi Frame Generation (up to 4×) built in.": "غير ضروري، فتوليد الإطارات المتعددة بتقنية DLSS (حتى 4×) مدمج في بطاقة الرسومات هذه.",
   "Not available": "غير متاح",
   "Not checked": "لم يُفحص",
   "Not configured": "لم يُضبط",

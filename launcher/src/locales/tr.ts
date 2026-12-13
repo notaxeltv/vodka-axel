@@ -565,6 +565,7 @@ export default {
   "No native mods found.": "Yerel mod bulunamadı.",
   "No saves found in that folder (looked for data\\7952987A\\saves).": "Bu klasörde kayıt bulunamadı (data\\7952987A\\saves yolu denetlendi).",
   "None running. If buttons still feel swapped, turn off Steam Input for VODKA (when added to Steam) and the controller's own remap app (e.g. SCUF).": "Bu tür bir uygulama çalışmıyor. Tuşlar hâlâ ters çalışıyorsa kontrolcünüzün tuş atama uygulamasını (ör. SCUF) kapatın. VODKA'yı Steam'e eklediyseniz oyun için Steam Input'u da kapatın.",
+  "Not needed: this GPU has DLSS Multi Frame Generation (up to 4×) built in.": "Gerekli değil. Bu GPU'da DLSS Çoklu Kare Oluşturma (en fazla 4×) yerleşik olarak bulunur.",
   "Not available": "Kullanılamıyor",
   "Not checked": "Denetlenmedi",
   "Not configured": "Yapılandırılmadı",

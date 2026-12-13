@@ -578,6 +578,7 @@ export default {
   "No logs yet. Start the game or prepare shaders.": "Nie ma jeszcze dzienników. Uruchom grę lub przygotuj shadery.",
   "No saves found in that folder (looked for data\\7952987A\\saves).": "W tym folderze nie znaleziono zapisów (sprawdzono data\\7952987A\\saves).",
   "None running. If buttons still feel swapped, turn off Steam Input for VODKA (when added to Steam) and the controller's own remap app (e.g. SCUF).": "Żaden nie jest uruchomiony. Jeśli przyciski nadal są zamienione, wyłącz Steam Input dla VODKA (jeśli dodano ją do Steam) i aplikację do zmiany przypisań kontrolera (np. SCUF).",
+  "Not needed: this GPU has DLSS Multi Frame Generation (up to 4×) built in.": "Niepotrzebne. Ta karta graficzna ma wbudowaną funkcję generowania wielu klatek DLSS (do 4×).",
   "Not available": "Niedostępne",
   "Not checked": "Nie sprawdzono",
   "Not configured": "Nie skonfigurowano",

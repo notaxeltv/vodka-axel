@@ -1,4 +1,4 @@
-import { runtimePlan, vendor } from './runtimePlan'
+import { needsMfgUnlocker, runtimePlan, vendor } from './runtimePlan'
 import { updateFrameMetrics } from './frameMetrics'
 import { renderMods, type ModChange, type ModList } from './mods'
 import { ShaderStats } from './shaderStats'
@@ -268,7 +268,8 @@ function selectedRuntimes() {
   return runtimePlan(packages, hardware, {
     upscaler: settingValue('upscaler'), generator: settingValue('frame_generator'),
     generation: settingValue('frame_generation'), rr: settingValue('ray_reconstruction'),
-    int8: config.launch.dlssInt8 !== 'off', unlocker: config.launch.useMfgUnlocker,
+    int8: config.launch.dlssInt8 !== 'off',
+    unlocker: config.launch.useMfgUnlocker && needsMfgUnlocker(hardware),
   })
 }
 
@@ -386,23 +387,28 @@ function dlssFgStackState(): {
   dlssReady: boolean
   streamlineReady: boolean
   mfgReady: boolean
+  mfgRequired: boolean
   missingIds: string[]
 } {
   if (!runtimesChecked || packages.length === 0) {
-    return { checked: false, dlssReady: false, streamlineReady: false, mfgReady: false, missingIds: [] }
+    return {
+      checked: false, dlssReady: false, streamlineReady: false,
+      mfgReady: false, mfgRequired: needsMfgUnlocker(hardware), missingIds: [],
+    }
   }
   const ok = (id: string) => {
     const p = packages.find(pkg => pkg.id === id)
     return p?.status === 'Verified'
   }
+  const mfgRequired = needsMfgUnlocker(hardware)
   const dlssReady = ok('dlss')
   const streamlineReady = ok('streamline')
-  const mfgReady = ok('mfg')
+  const mfgReady = !mfgRequired || ok('mfg')
   const missingIds: string[] = []
   if (!dlssReady) missingIds.push('dlss')
   if (!streamlineReady) missingIds.push('streamline')
-  if (!mfgReady) missingIds.push('mfg')
-  return { checked: true, dlssReady, streamlineReady, mfgReady, missingIds }
+  if (mfgRequired && !ok('mfg')) missingIds.push('mfg')
+  return { checked: true, dlssReady, streamlineReady, mfgReady, mfgRequired, missingIds }
 }
 
 /** Contextual dimming rules inspired by Downhill Revived (`when` + `offHint`). */
@@ -439,6 +445,12 @@ function getFieldDimState(key: string): { disabled: boolean; offHint?: string } 
     if (fgOff) return { disabled: true, offHint: t('Turn on Frame Generation above to choose DLSS, FSR, or XeSS.') }
   }
   if (key === 'useMfgUnlocker') {
+    if (!needsMfgUnlocker(hardware)) {
+      return {
+        disabled: true,
+        offHint: t('Not needed: this GPU has DLSS Multi Frame Generation (up to 4×) built in.'),
+      }
+    }
     if (fgOff) return { disabled: true, offHint: t('Turn on Frame Generation above to use MFG-Unlocker.') }
     if (gen === 'fsr' || gen === 'xess') return { disabled: true, offHint: t('Only used with DLSS Frame Generation.') }
   }
@@ -1198,6 +1210,31 @@ function renderMfgBannerOnPlay(): string {
 
   if (!stack.checked) return ''
 
+  // RTX 50: Streamline-only — never nag for / enable MFG-Unlocker.
+  if (!stack.mfgRequired) {
+    const ready = stack.streamlineReady
+    if (ready && usingDlssFg) return ''
+    return `
+    <div class="mfg-inline-bar${ready ? '' : ' is-missing'}">
+      <div class="mfg-inline-info">
+        <span class="dot ${ready ? 'ok' : 'warn'}"></span>
+        <span>
+          <strong>NVIDIA Streamline</strong>
+          <span class="mfg-inline-sub">${tx('DLSS frame generation and NVIDIA Reflex.')}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        ${
+          ready
+            ? `<button type="button" class="btn sm" data-action="apply-best-preset">${tx('Enable DLSS FG 2×')}</button>`
+            : `<button type="button" class="btn sm primary" data-action="install-dlss-fg">
+                ${icons.download}<span>${tx('Install {0}', 'Streamline')}</span>
+              </button>`
+        }
+      </div>
+    </div>`
+  }
+
   if (stack.streamlineReady && stack.mfgReady) {
     const enabled = config.launch.useMfgUnlocker
     return `
@@ -1699,6 +1736,9 @@ function renderUpscalingCallout(): string {
   }
 
   const needsInstall = stack.checked && (!stack.streamlineReady || !stack.mfgReady)
+  const installLabel = stack.mfgRequired
+    ? tx('Install DLSS FG + MFG')
+    : tx('Install {0}', 'Streamline')
   return `
     <div class="callout" role="note">
       <div class="callout-body">
@@ -1710,7 +1750,7 @@ function renderUpscalingCallout(): string {
       <div class="callout-actions">
         ${
           needsInstall
-            ? `<button type="button" class="btn sm primary" data-action="install-dlss-fg">${icons.download}<span>${tx('Install DLSS FG + MFG')}</span></button>`
+            ? `<button type="button" class="btn sm primary" data-action="install-dlss-fg">${icons.download}<span>${installLabel}</span></button>`
             : ''
         }
         <button type="button" class="btn sm ${needsInstall ? '' : 'primary'}" data-action="apply-best-preset">${tx('Apply RTX preset')}</button>
@@ -3469,8 +3509,11 @@ function handleLaunchInput(target: HTMLInputElement | HTMLSelectElement, key: ke
 function applyBestPreset(): void {
   const nvidia = isNvidiaGpu()
   if (nvidia) {
-    config.launch.useMfgUnlocker = true
-    void saveConfig(t('MFG-Unlocker: On')).catch(() => undefined)
+    // RTX 50 has native MFG — never enable MFG-Unlocker there.
+    if (needsMfgUnlocker(hardware)) {
+      config.launch.useMfgUnlocker = true
+      void saveConfig(t('MFG-Unlocker: On')).catch(() => undefined)
+    }
     pendingSettingWrites.upscaler = 'dlss'
     pendingSettingWrites.upscaler_mode = 'quality'
     pendingSettingWrites.frame_generation = '2x'
@@ -3924,7 +3967,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       break
     case 'install-dlss-fg': {
       const stack = dlssFgStackState()
-      const toInstall = stack.missingIds.length ? stack.missingIds : ['streamline', 'mfg']
+      const toInstall = stack.missingIds.length
+        ? stack.missingIds
+        : stack.mfgRequired ? ['streamline', 'mfg'] : ['streamline']
       await installRuntimeIds(toInstall)
       if (isNvidiaGpu()) {
         applyBestPreset()

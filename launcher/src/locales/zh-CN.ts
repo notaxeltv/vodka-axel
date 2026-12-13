@@ -641,6 +641,7 @@ export default {
   "No native mods found.": "未找到原生模组。",
   "No saves found in that folder (looked for data\\7952987A\\saves).": "未在该文件夹中找到存档（已查找 data\\7952987A\\saves）。",
   "None running. If buttons still feel swapped, turn off Steam Input for VODKA (when added to Steam) and the controller's own remap app (e.g. SCUF).": "没有检测到正在运行的映射程序。若按键仍不正确，请关闭 VODKA 的 Steam 输入（如果已添加至 Steam）以及手柄自带的映射程序（如 SCUF）。",
+  "Not needed: this GPU has DLSS Multi Frame Generation (up to 4×) built in.": "无需使用：此 GPU 已内置 DLSS 多帧生成（最高 4×）。",
   "Not available": "不可用",
   "Not checked": "未检查",
   "Not configured": "未配置",

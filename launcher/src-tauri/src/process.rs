@@ -67,13 +67,17 @@ pub struct Runner {
 }
 
 pub fn command(path: impl AsRef<std::ffi::OsStr>) -> Command {
-    let mut command = Command::new(path);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
+        let mut command = Command::new(path);
         command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        command
     }
-    command
+    #[cfg(not(windows))]
+    {
+        Command::new(path)
+    }
 }
 
 fn ps_single_quote(text: &str) -> String {

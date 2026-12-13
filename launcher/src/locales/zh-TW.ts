@@ -662,6 +662,7 @@ export default {
   "No output yet. Launch the game or prepare shaders to stream live logs.": "暫無輸出。啟動遊戲或準備著色器後即可即時檢視日誌。",
   "No saves found in that folder (looked for data\\7952987A\\saves).": "未在該資料夾中找到存檔（已查詢 data\\7952987A\\saves）。",
   "None running. If buttons still feel swapped, turn off Steam Input for VODKA (when added to Steam) and the controller's own remap app (e.g. SCUF).": "沒有檢測到正在執行的對映程式。若按鍵仍不正確，請關閉 VODKA 的 Steam 輸入（如果已新增至 Steam）以及手把自帶的對映程式（如 SCUF）。",
+  "Not needed: this GPU has DLSS Multi Frame Generation (up to 4×) built in.": "無需使用：此 GPU 已內建 DLSS 多影格生成（最高 4×）。",
   "Not available": "無法使用",
   "Not checked": "未檢查",
   "Not configured": "未設定",
