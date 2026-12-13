@@ -456,6 +456,14 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.equal(amdCrash.actions[0].primary, true)
   assert.equal(amdCrash.actions[1].action, 'open-amd-driver')
   assert.ok(amdCrash.actions.some(a => a.action === 'open-logs'))
+  state.setupChecks = []
+  state.config.launch.console = 'series-x'
+  state.settingValue = () => 'off'
+  state.gpuKind = () => 'nvidia'
+  const vramOom = state.refineFailureNotice({ message: 'Out of VRAM (0xC0000409)', startupError: null })
+  assert.equal(vramOom.actions[0].action, 'switch-series-s')
+  assert.equal(vramOom.actions[0].primary, true)
+  assert.equal(vramOom.actions[1].action, 'notice-open-graphics')
   state.setupChecks = [{ id: 'gpupref', fix: true, detail: 'This PC has more than one GPU.' }]
   const bare409 = state.refineFailureNotice({ message: 'internal VODKA error: 0xc0000409', startupError: null })
   assert.equal(bare409.actions[0].action, 'setup-gpupref')

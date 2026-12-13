@@ -769,12 +769,19 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     tips.push(t('close browsers and overlays (Discord, GeForce Experience, RivaTuner)'))
 
     const nextStep = tips.length > 0 ? t('To reduce GPU memory pressure: {0}.', tips.join('; ')) : ''
+    const vramActions: NoticeAction[] = []
+    if (config.launch.console === 'series-x') {
+      vramActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
+    }
+    vramActions.push({
+      label: t('Open Graphics Settings'),
+      action: 'notice-open-graphics',
+      primary: vramActions.length === 0,
+    })
+    vramActions.push({ label: t('Open Logs Folder'), action: 'open-logs' })
     return {
       text: t('{0}. {1} If this continues, share your logs.', prefix, nextStep),
-      actions: [
-        { label: t('Open Graphics Settings'), action: 'notice-open-graphics', primary: true },
-        { label: t('Open Logs Folder'), action: 'open-logs' },
-      ],
+      actions: vramActions,
     }
   }
 
