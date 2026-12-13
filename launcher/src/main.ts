@@ -638,13 +638,48 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
   }
   if (/30-Second Hang Watchdog/i.test(raw)) {
     const hangActions: NoticeAction[] = []
+    if (config.launch.console === 'series-x') {
+      hangActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
+    }
+    if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
+      hangActions.push({
+        label: t('Switch to FG 2×'),
+        action: 'apply-best-preset',
+        primary: hangActions.length === 0,
+      })
+    } else if (typeof seriesXNativeIsRisky === 'function' && seriesXNativeIsRisky()) {
+      hangActions.push({
+        label: t(typeof nativeQualityCta === 'function' ? nativeQualityCta() : 'Switch to DLSS Quality'),
+        action: 'apply-best-preset',
+        primary: hangActions.length === 0,
+      })
+    } else if (typeof familyDriftIsActive === 'function' && familyDriftIsActive()) {
+      hangActions.push({
+        label: t(typeof familyDriftCta === 'function' ? familyDriftCta() : 'Apply RTX preset'),
+        action: 'apply-best-preset',
+        primary: hangActions.length === 0,
+      })
+    }
     const hangFg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
     if (hangFg !== 'off' && hangFg !== 'default' && hangFg !== '0') {
       hangActions.push({
         label: t('Turn off Frame Generation'),
         action: 'disable-frame-generation',
-        primary: true,
+        primary: hangActions.length === 0,
       })
+    }
+    if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
+      hangActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
+    }
+    if (typeof midVramInt8FgIsRisky === 'function' && midVramInt8FgIsRisky()) {
+      hangActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
+    }
+    const hangRr = String(settingValue('ray_reconstruction') ?? '').toLowerCase()
+    if (hangRr === 'on') {
+      hangActions.push({ label: t('Turn off Ray Reconstruction'), action: 'disable-ray-reconstruction' })
+    }
+    if (config.launch.asyncCompute) {
+      hangActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
     }
     hangActions.push({
       label: t('Play again'),
@@ -656,6 +691,15 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
         label: t('Turn on GPU crash details'),
         action: 'enable-gpu-crash-diagnostics',
       })
+    }
+    if (setupChecks.some(c => c.id === 'nvprofile' && c.fix)) {
+      hangActions.push({ label: t('Apply NVIDIA profile'), action: 'setup-nvprofile' })
+    }
+    if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
+      hangActions.push({ label: t('Turn on HAGS'), action: 'setup-hags' })
+    }
+    if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+      hangActions.push({ label: t('Get the latest driver'), action: 'setup-driver' })
     }
     if (
       setupChecks.some(
@@ -716,6 +760,13 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
         primary: true,
       })
     }
+    if (typeof ultrawideFgIsRisky === 'function' && ultrawideFgIsRisky()) {
+      displayActions.push({
+        label: t('Turn off Frame Generation'),
+        action: 'disable-frame-generation',
+        primary: displayActions.length === 0,
+      })
+    }
     displayActions.push({
       label: t('Open Graphics Settings'),
       action: 'notice-open-graphics',
@@ -743,6 +794,13 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
       nvidiaFgActions.push({ label: t('Turn on HAGS'), action: 'setup-hags', primary: true })
     }
+    if (config.launch.console === 'series-x') {
+      nvidiaFgActions.push({
+        label: t('Switch to Series S'),
+        action: 'switch-series-s',
+        primary: nvidiaFgActions.length === 0,
+      })
+    }
     if (config.launch.useMfgUnlocker) {
       nvidiaFgActions.push({
         label: t('Turn off built-in MFG-Unlocker'),
@@ -757,17 +815,43 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
         primary: nvidiaFgActions.length === 0,
       })
     }
-    if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
-      nvidiaFgActions.push({ label: t('Get the latest driver'), action: 'setup-driver' })
-    }
-    if (typeof familyDriftIsActive === 'function' && familyDriftIsActive()) {
+    if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
+      nvidiaFgActions.push({
+        label: t('Switch to FG 2×'),
+        action: 'apply-best-preset',
+      })
+    } else if (typeof seriesXNativeIsRisky === 'function' && seriesXNativeIsRisky()) {
+      nvidiaFgActions.push({
+        label: t(typeof nativeQualityCta === 'function' ? nativeQualityCta() : 'Switch to DLSS Quality'),
+        action: 'apply-best-preset',
+      })
+    } else if (typeof familyDriftIsActive === 'function' && familyDriftIsActive()) {
       nvidiaFgActions.push({
         label: t(typeof familyDriftCta === 'function' ? familyDriftCta() : 'Apply RTX preset'),
         action: 'apply-best-preset',
       })
     }
+    if (typeof midVramInt8FgIsRisky === 'function' && midVramInt8FgIsRisky()) {
+      nvidiaFgActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
+    }
+    const nvidiaRr = String(settingValue('ray_reconstruction') ?? '').toLowerCase()
+    if (nvidiaRr === 'on') {
+      nvidiaFgActions.push({ label: t('Turn off Ray Reconstruction'), action: 'disable-ray-reconstruction' })
+    }
     if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
       nvidiaFgActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
+    }
+    if (config.launch.asyncCompute) {
+      nvidiaFgActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
+    }
+    if (!config.launch.gpuCrashDiagnostics) {
+      nvidiaFgActions.push({ label: t('Turn on GPU crash details'), action: 'enable-gpu-crash-diagnostics' })
+    }
+    if (setupChecks.some(c => c.id === 'nvprofile' && c.fix)) {
+      nvidiaFgActions.push({ label: t('Apply NVIDIA profile'), action: 'setup-nvprofile' })
+    }
+    if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+      nvidiaFgActions.push({ label: t('Get the latest driver'), action: 'setup-driver' })
     }
     if (
       setupChecks.some(
@@ -929,19 +1013,53 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       return { text: raw, actions: cppResetActions }
     }
     const cppActions: NoticeAction[] = []
+    if (config.launch.console === 'series-x') {
+      cppActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
+    }
+    if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
+      cppActions.push({
+        label: t('Switch to FG 2×'),
+        action: 'apply-best-preset',
+        primary: cppActions.length === 0,
+      })
+    }
     const fg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
     const fgOn = fg !== 'off' && fg !== 'default' && fg !== '0'
     if (fgOn) {
       cppActions.push({
         label: t('Turn off Frame Generation'),
         action: 'disable-frame-generation',
-        primary: true,
+        primary: cppActions.length === 0,
       })
+    }
+    if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
+      cppActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
     }
     if (config.launch.useMfgUnlocker) {
       cppActions.push({
         label: t('Turn off built-in MFG-Unlocker'),
         action: 'disable-mfg-unlocker',
+        primary: cppActions.length === 0,
+      })
+    }
+    if (config.launch.asyncCompute) {
+      cppActions.push({
+        label: t('Turn off Async Compute'),
+        action: 'disable-async-compute',
+        primary: cppActions.length === 0,
+      })
+    }
+    if (setupChecks.some(c => c.id === 'nvprofile' && c.fix)) {
+      cppActions.push({
+        label: t('Apply NVIDIA profile'),
+        action: 'setup-nvprofile',
+        primary: cppActions.length === 0,
+      })
+    }
+    if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
+      cppActions.push({
+        label: t('Turn on HAGS'),
+        action: 'setup-hags',
         primary: cppActions.length === 0,
       })
     }
@@ -1025,9 +1143,15 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     return { text: raw, actions: avActions }
   }
   if (/inside game code/i.test(raw) || /restore unmodified.*\.rpf/i.test(raw)) {
-    const crashActions: NoticeAction[] = [
-      { label: t('Turn off Frame Generation'), action: 'disable-frame-generation', primary: true },
-    ]
+    const crashActions: NoticeAction[] = []
+    if (config.launch.console === 'series-x') {
+      crashActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
+    }
+    crashActions.push({
+      label: t('Turn off Frame Generation'),
+      action: 'disable-frame-generation',
+      primary: crashActions.length === 0,
+    })
     const int8 = String(config.launch.dlssInt8 ?? 'off').trim().toLowerCase()
     if (/DLSS INT8 Off/i.test(raw) || (int8 !== '' && int8 !== 'off')) {
       crashActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
@@ -1035,8 +1159,17 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (!config.launch.disableNativeMods) {
       crashActions.push({ label: t('Turn off native mods'), action: 'disable-native-mods' })
     }
+    if (config.launch.asyncCompute) {
+      crashActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
+    }
     if (setupChecks.some(c => c.id === 'pagefile' && c.fix)) {
       crashActions.push({ label: 'Set Pagefile to System Managed', action: 'setup-pagefile' })
+    }
+    if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
+      crashActions.push({ label: t('Turn on HAGS'), action: 'setup-hags' })
+    }
+    if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+      crashActions.push({ label: t('Get the latest driver'), action: 'setup-driver' })
     }
     const pick = !String(config.paths?.gameDir ?? '').trim()
     crashActions.push({
