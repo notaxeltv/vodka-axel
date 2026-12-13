@@ -432,6 +432,13 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.equal(xdxrGpupref.actions[0].action, 'notice-open-runtimes')
   assert.equal(xdxrGpupref.actions[0].primary, true)
   assert.ok(xdxrGpupref.actions.some(a => a.action === 'setup-gpupref'))
+  state.setupChecks = [
+    { id: 'gpupref', fix: true, detail: 'This PC has more than one GPU.' },
+    { id: 'overlays', status: 'warn', detail: 'Discord overlay is running.' },
+  ]
+  const xdxrOverlays = state.refineFailureNotice({ message: xdxrMessage, startupError: null })
+  assert.ok(xdxrOverlays.actions.some(a => a.action === 'notice-open-setup'))
+  assert.ok(xdxrOverlays.actions.some(a => a.action === 'setup-gpupref'))
   state.setupChecks = []
   state.settingValue = key => (key === 'frame_generation' ? '2x' : 'off')
   state.config.launch.useMfgUnlocker = true
@@ -487,6 +494,7 @@ test('startup recovery renders localized notices and opens only the relevant des
   state.settingValue = key => (key === 'frame_generation' ? '2x' : 'off')
   state.setupChecks = [
     { id: 'nvprofile', fix: true, title: 'NVIDIA profile' },
+    { id: 'hags', fix: true, title: 'HAGS' },
     { id: 'driver', fix: true, title: 'Driver' },
   ]
   const cppGpuReset = state.refineFailureNotice({
@@ -499,9 +507,14 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.ok(cppGpuReset.actions.some(a => a.action === 'disable-frame-generation'))
   assert.ok(cppGpuReset.actions.some(a => a.action === 'disable-async-compute'))
   assert.ok(cppGpuReset.actions.some(a => a.action === 'setup-nvprofile'))
+  assert.ok(cppGpuReset.actions.some(a => a.action === 'setup-hags'))
   assert.ok(cppGpuReset.actions.some(a => a.action === 'setup-driver'))
   assert.ok(
     cppGpuReset.actions.findIndex(a => a.action === 'setup-nvprofile') <
+      cppGpuReset.actions.findIndex(a => a.action === 'setup-hags'),
+  )
+  assert.ok(
+    cppGpuReset.actions.findIndex(a => a.action === 'setup-hags') <
       cppGpuReset.actions.findIndex(a => a.action === 'setup-driver'),
   )
   assert.ok(cppGpuReset.actions.some(a => a.action === 'play-anyway'))

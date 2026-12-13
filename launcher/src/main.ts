@@ -752,6 +752,13 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (setupChecks.some(c => c.id === 'gpupref' && c.fix)) {
       xdxrActions.push({ label: t('Use High performance GPU'), action: 'setup-gpupref' })
     }
+    if (
+      setupChecks.some(
+        c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
+      )
+    ) {
+      xdxrActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+    }
     xdxrActions.push(logs)
     return { text: raw, actions: xdxrActions }
   }
@@ -802,6 +809,13 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
         cppResetActions.push({
           label: t('Apply NVIDIA profile'),
           action: 'setup-nvprofile',
+          primary: cppResetActions.length === 0,
+        })
+      }
+      if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
+        cppResetActions.push({
+          label: t('Turn on HAGS'),
+          action: 'setup-hags',
           primary: cppResetActions.length === 0,
         })
       }
