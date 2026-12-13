@@ -322,6 +322,7 @@ async fn pc_checks(
     frame_generation: Option<String>,
     frame_generator: Option<String>,
     reflex: Option<String>,
+    ray_reconstruction: Option<String>,
 ) -> Reply<Vec<pcsetup::Check>> {
     let root = runtime_root(&state, &config);
     let upscaler = upscaler.unwrap_or_default();
@@ -329,6 +330,7 @@ async fn pc_checks(
     let frame_generation = frame_generation.unwrap_or_default();
     let frame_generator = frame_generator.unwrap_or_default();
     let reflex = reflex.unwrap_or_default();
+    let ray_reconstruction = ray_reconstruction.unwrap_or_default();
     async_runtime::spawn_blocking(move || {
         pcsetup::run_checks(
             &config,
@@ -340,6 +342,7 @@ async fn pc_checks(
             &frame_generation,
             &frame_generator,
             &reflex,
+            &ray_reconstruction,
         )
     })
     .await

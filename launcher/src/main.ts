@@ -2,7 +2,9 @@ import {
   graphicsStackFamilyDrift,
   graphicsStackMatches,
   isMidVramDesktop,
+  midVramAsyncComputeRisky,
   midVramInt8FrameGenRisky,
+  midVramMfgUnlockerRisky,
   midVramRayReconstructionRisky,
   midVramSeriesX4kRisky,
   presetDriftFromState,
@@ -2478,7 +2480,7 @@ function renderMfgBannerOnPlay(): string {
 
   if (stack.streamlineReady && stack.mfgReady) {
     const enabled = config.launch.useMfgUnlocker
-    if (enabled && usingDlssFg && isMidVramDesktop(vramGiB())) {
+    if (midVramMfgIsRisky()) {
       return `
       <div class="mfg-inline-bar is-missing">
         <div class="mfg-inline-info">
@@ -3059,8 +3061,24 @@ function renderGpuCrashDiagnosticsBannerOnPlay(): string {
     </div>`
 }
 
+function midVramAsyncIsRisky(): boolean {
+  return midVramAsyncComputeRisky({
+    vramGiB: vramGiB(),
+    asyncCompute: config.launch.asyncCompute,
+  })
+}
+
+function midVramMfgIsRisky(): boolean {
+  return midVramMfgUnlockerRisky({
+    vramGiB: vramGiB(),
+    useMfgUnlocker: config.launch.useMfgUnlocker,
+    frameGeneration: settingValue('frame_generation'),
+    frameGenerator: settingValue('frame_generator'),
+  })
+}
+
 function renderAsyncComputeBannerOnPlay(): string {
-  if (!isMidVramDesktop(vramGiB()) || !config.launch.asyncCompute) return ''
+  if (!midVramAsyncIsRisky()) return ''
   return `
     <div class="mfg-inline-bar is-missing">
       <div class="mfg-inline-info">
@@ -3501,6 +3519,9 @@ function presetDrift(): boolean {
     subrenderWorkers: config.launch.subrenderWorkers,
     logicalCores: hardware?.logicalCores,
     resolution: String(config.launch.resolution ?? ''),
+    rayReconstruction: settingValue('ray_reconstruction'),
+    dlssInt8: String(config.launch.dlssInt8 ?? 'off'),
+    asyncCompute: config.launch.asyncCompute,
     ...(nvidia
       ? {
           useMfgUnlocker: config.launch.useMfgUnlocker,
@@ -3793,6 +3814,9 @@ function renderTitleSettingRow(def: Definition): string {
   if (def.key === 'texture_detail' && lowVramTextureIsHigh()) {
     extraAction = `<button type="button" class="btn sm" data-action="set-texture-2-levels-down"><span>${tx('Set Texture Detail −2')}</span></button>`
   }
+  if (def.key === 'ray_reconstruction' && midVramRrIsRisky()) {
+    extraAction = `<button type="button" class="btn sm" data-action="disable-ray-reconstruction"><span>${tx('Turn off Ray Reconstruction')}</span></button>`
+  }
   if (isRes && midVramSeriesX4kIsRisky()) {
     extraAction = `<button type="button" class="btn sm" data-action="set-resolution-1440"><span>${tx('Set Resolution to 1440p')}</span></button>`
   }
@@ -3896,7 +3920,7 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
   if (field.key === 'dlssInt8' && midVramInt8FgIsRisky()) {
     extraAction = `<button type="button" class="btn sm" data-action="disable-dlss-int8"><span>${tx('Turn off DLSS INT8')}</span></button>`
   }
-  if (field.key === 'asyncCompute' && isMidVramDesktop(vramGiB()) && val === true) {
+  if (field.key === 'asyncCompute' && midVramAsyncIsRisky()) {
     extraAction = `<button type="button" class="btn sm" data-action="disable-async-compute"><span>${tx('Turn off Async Compute')}</span></button>`
   }
   if (field.key === 'dsTriggers' && val === true && !dim.disabled) {
@@ -3927,6 +3951,9 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
         desc = t('Requires Streamline and the frame generation unlocker.')
         extraAction = `<button type="button" class="btn sm primary" data-action="install-dlss-fg">${icons.download}<span>${tx('Install')}</span></button>`
       }
+    }
+    if (midVramMfgIsRisky()) {
+      extraAction = `<button type="button" class="btn sm" data-action="disable-mfg-unlocker"><span>${tx('Turn off built-in MFG-Unlocker')}</span></button>`
     }
   }
 
@@ -6081,17 +6108,26 @@ function applyHardwareLaunchTweaks(preset: { console: string; texture: string } 
     launchChanged = true
   }
   const nvidia = isNvidiaGpu()
+  const midVram = isMidVramDesktop(vramGiB())
   if (nvidia) {
-    // RTX 50 has native MFG — never enable MFG-Unlocker there.
-    if (needsMfgUnlocker(hardware)) {
-      if (!config.launch.useMfgUnlocker) {
-        config.launch.useMfgUnlocker = true
+    // Mid-VRAM: never enable MFG-Unlocker (VRAM pressure with DLSS FG). RTX 50: never enable.
+    if (midVram || !needsMfgUnlocker(hardware)) {
+      if (config.launch.useMfgUnlocker) {
+        config.launch.useMfgUnlocker = false
         launchChanged = true
       }
-    } else if (config.launch.useMfgUnlocker) {
-      config.launch.useMfgUnlocker = false
+    } else if (!config.launch.useMfgUnlocker) {
+      config.launch.useMfgUnlocker = true
       launchChanged = true
     }
+    if (midVram && config.launch.dlssInt8 !== 'off') {
+      config.launch.dlssInt8 = 'off'
+      launchChanged = true
+    }
+  }
+  if (midVram && config.launch.asyncCompute) {
+    config.launch.asyncCompute = false
+    launchChanged = true
   }
   return launchChanged
 }
@@ -6113,6 +6149,7 @@ function queueRecommendedGraphics(kind = gpuKind()): void {
   if (kind === 'nvidia' && isMidVramDesktop(vramGiB())) {
     pendingSettingWrites.ray_reconstruction = 'off'
     values.ray_reconstruction = 'off'
+    config.launch.dlssInt8 = 'off'
   }
 }
 
@@ -6278,6 +6315,7 @@ async function refreshPcChecks(): Promise<void> {
       frameGeneration: settingValue('frame_generation'),
       frameGenerator: settingValue('frame_generator'),
       reflex: settingValue('reflex'),
+      rayReconstruction: settingValue('ray_reconstruction'),
     })
   } catch (error) {
     setNotice(error, true)

@@ -126,6 +126,29 @@ export function midVramInt8FrameGenRisky(params: {
   return int8 !== '' && int8 !== 'off'
 }
 
+/** Mid-VRAM + MFG-Unlocker On + DLSS FG — Prefer MFG Off (mirrors Play banner). */
+export function midVramMfgUnlockerRisky(params: {
+  vramGiB: number
+  useMfgUnlocker: boolean
+  frameGeneration: string
+  frameGenerator?: string
+}): boolean {
+  if (!isMidVramDesktop(params.vramGiB)) return false
+  if (!params.useMfgUnlocker) return false
+  const fg = String(params.frameGeneration ?? '').trim().toLowerCase()
+  if (fg === '' || fg === 'off' || fg === 'default' || fg === '0') return false
+  const gen = String(params.frameGenerator ?? '').trim().toLowerCase()
+  return gen !== 'fsr' && gen !== 'xess'
+}
+
+/** Mid-VRAM + Async Compute On — Prefer Off (driver resets on ~10–12 GB). */
+export function midVramAsyncComputeRisky(params: {
+  vramGiB: number
+  asyncCompute: boolean
+}): boolean {
+  return isMidVramDesktop(params.vramGiB) && params.asyncCompute === true
+}
+
 /** Ultrawide + a fixed Resolution undersizes the back-buffer and asserts (#428). */
 export function ultrawideResolutionConflict(params: {
   ultrawide: boolean
@@ -219,10 +242,56 @@ export function presetDriftFromState(params: {
   useMfgUnlocker?: boolean
   mfgRequired?: boolean
   resolution?: string
+  rayReconstruction?: string
+  dlssInt8?: string
+  asyncCompute?: boolean
 }): boolean {
   if (seriesXNativeRisky(params)) return true
   if (seriesXHighFgRisky(params)) return true
   if (midVramSeriesX4kRisky(params)) return true
+  if (
+    params.useMfgUnlocker != null &&
+    midVramMfgUnlockerRisky({
+      vramGiB: params.vramGiB,
+      useMfgUnlocker: params.useMfgUnlocker,
+      frameGeneration: params.frameGeneration,
+      frameGenerator: params.frameGenerator,
+    })
+  ) {
+    return true
+  }
+  if (
+    params.rayReconstruction != null &&
+    midVramRayReconstructionRisky({
+      kind: params.kind,
+      nvidia: params.nvidia,
+      vramGiB: params.vramGiB,
+      rayReconstruction: params.rayReconstruction,
+    })
+  ) {
+    return true
+  }
+  if (
+    params.dlssInt8 != null &&
+    midVramInt8FrameGenRisky({
+      kind: params.kind,
+      nvidia: params.nvidia,
+      vramGiB: params.vramGiB,
+      frameGeneration: params.frameGeneration,
+      dlssInt8: params.dlssInt8,
+    })
+  ) {
+    return true
+  }
+  if (
+    params.asyncCompute != null &&
+    midVramAsyncComputeRisky({
+      vramGiB: params.vramGiB,
+      asyncCompute: params.asyncCompute,
+    })
+  ) {
+    return true
+  }
   if (params.prepareMode != null && params.prepareMode !== 'full') return true
   if (params.lazyPipelines === true) return true
   if (
@@ -234,7 +303,12 @@ export function presetDriftFromState(params: {
     return true
   }
   if (params.mfgRequired != null && params.useMfgUnlocker != null) {
-    if (params.mfgRequired !== params.useMfgUnlocker) return true
+    // Mid-VRAM prefers MFG Off — do not treat Off as drift when unlocker would otherwise be required.
+    if (isMidVramDesktop(params.vramGiB)) {
+      if (params.useMfgUnlocker) return true
+    } else if (params.mfgRequired !== params.useMfgUnlocker) {
+      return true
+    }
   }
   const kind = stackKindFromParams(params)
   if (kind != null && params.frameGenerator != null) {

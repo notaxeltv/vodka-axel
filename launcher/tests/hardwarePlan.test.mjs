@@ -4,7 +4,9 @@ import {
   graphicsStackFamilyDrift,
   graphicsStackMatches,
   isMidVramDesktop,
+  midVramAsyncComputeRisky,
   midVramInt8FrameGenRisky,
+  midVramMfgUnlockerRisky,
   midVramRayReconstructionRisky,
   midVramSeriesX4kRisky,
   presetDriftFromState,
@@ -156,6 +158,71 @@ test('midVramInt8FrameGenRisky on ~10–12 GB NVIDIA (#1484)', () => {
     midVramInt8FrameGenRisky({ kind: 'nvidia', vramGiB: 16, frameGeneration: '2x', dlssInt8: 'm-perf' }),
     false,
   )
+})
+
+test('midVramMfgUnlockerRisky on ~10–12 GB with DLSS FG', () => {
+  assert.equal(
+    midVramMfgUnlockerRisky({
+      vramGiB: 12,
+      useMfgUnlocker: true,
+      frameGeneration: '2x',
+      frameGenerator: 'dlss',
+    }),
+    true,
+  )
+  assert.equal(
+    midVramMfgUnlockerRisky({
+      vramGiB: 12,
+      useMfgUnlocker: true,
+      frameGeneration: '2x',
+      frameGenerator: 'default',
+    }),
+    true,
+  )
+  assert.equal(
+    midVramMfgUnlockerRisky({
+      vramGiB: 12,
+      useMfgUnlocker: true,
+      frameGeneration: '2x',
+      frameGenerator: 'fsr',
+    }),
+    false,
+  )
+  assert.equal(
+    midVramMfgUnlockerRisky({
+      vramGiB: 12,
+      useMfgUnlocker: false,
+      frameGeneration: '2x',
+      frameGenerator: 'dlss',
+    }),
+    false,
+  )
+  assert.equal(
+    midVramMfgUnlockerRisky({
+      vramGiB: 12,
+      useMfgUnlocker: true,
+      frameGeneration: 'off',
+      frameGenerator: 'dlss',
+    }),
+    false,
+  )
+  assert.equal(
+    midVramMfgUnlockerRisky({
+      vramGiB: 16,
+      useMfgUnlocker: true,
+      frameGeneration: '2x',
+      frameGenerator: 'dlss',
+    }),
+    false,
+  )
+})
+
+test('midVramAsyncComputeRisky on ~10–12 GB', () => {
+  assert.equal(midVramAsyncComputeRisky({ vramGiB: 12, asyncCompute: true }), true)
+  assert.equal(midVramAsyncComputeRisky({ vramGiB: 10, asyncCompute: true }), true)
+  assert.equal(midVramAsyncComputeRisky({ vramGiB: 12, asyncCompute: false }), false)
+  assert.equal(midVramAsyncComputeRisky({ vramGiB: 16, asyncCompute: true }), false)
+  assert.equal(midVramAsyncComputeRisky({ vramGiB: 8, asyncCompute: true }), false)
 })
 
 test('ultrawideResolutionConflict when Ultrawide meets a fixed Resolution (#428)', () => {
@@ -424,12 +491,31 @@ test('presetDriftFromState', () => {
     false,
   )
   assert.equal(
-    presetDriftFromState({ ...base, mfgRequired: true, useMfgUnlocker: false }),
+    presetDriftFromState({
+      ...base,
+      vramGiB: 16,
+      mfgRequired: true,
+      useMfgUnlocker: false,
+    }),
     true,
   )
   assert.equal(
-    presetDriftFromState({ ...base, mfgRequired: true, useMfgUnlocker: true }),
+    presetDriftFromState({
+      ...base,
+      vramGiB: 16,
+      mfgRequired: true,
+      useMfgUnlocker: true,
+    }),
     false,
+  )
+  // Mid-VRAM: MFG Off is OK even when unlocker would otherwise be required; On drifts.
+  assert.equal(
+    presetDriftFromState({ ...base, mfgRequired: true, useMfgUnlocker: false }),
+    false,
+  )
+  assert.equal(
+    presetDriftFromState({ ...base, mfgRequired: true, useMfgUnlocker: true }),
+    true,
   )
   assert.equal(
     presetDriftFromState({
@@ -482,4 +568,30 @@ test('presetDriftFromState', () => {
   assert.equal(presetDriftFromState({ ...mid, resolution: '3840x2160' }), true)
   assert.equal(presetDriftFromState({ ...mid, resolution: '3840x2400' }), true)
   assert.equal(presetDriftFromState({ ...mid, resolution: '2560x1440' }), false)
+  assert.equal(
+    presetDriftFromState({
+      ...mid,
+      useMfgUnlocker: true,
+      frameGenerator: 'dlss',
+    }),
+    true,
+  )
+  assert.equal(
+    presetDriftFromState({ ...mid, rayReconstruction: 'on' }),
+    true,
+  )
+  assert.equal(
+    presetDriftFromState({ ...mid, rayReconstruction: 'off' }),
+    false,
+  )
+  assert.equal(
+    presetDriftFromState({ ...mid, dlssInt8: 'm-perf' }),
+    true,
+  )
+  assert.equal(
+    presetDriftFromState({ ...mid, dlssInt8: 'off' }),
+    false,
+  )
+  assert.equal(presetDriftFromState({ ...mid, asyncCompute: true }), true)
+  assert.equal(presetDriftFromState({ ...mid, asyncCompute: false }), false)
 })
