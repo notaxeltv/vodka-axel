@@ -893,14 +893,18 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (typeof midVramSeriesX4kIsRisky === 'function' && midVramSeriesX4kIsRisky()) {
       nvidiaFgActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
     }
+    const nvidiaFg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
+    const nvidiaFgOn = nvidiaFg !== 'off' && nvidiaFg !== 'default' && nvidiaFg !== '0'
     if (config.launch.useMfgUnlocker) {
       nvidiaFgActions.push({
         label: t('Turn off built-in MFG-Unlocker'),
         action: 'disable-mfg-unlocker',
         primary: nvidiaFgActions.length === 0,
       })
-      nvidiaFgActions.push({ label: t('Turn off Frame Generation'), action: 'disable-frame-generation' })
-    } else {
+      if (nvidiaFgOn) {
+        nvidiaFgActions.push({ label: t('Turn off Frame Generation'), action: 'disable-frame-generation' })
+      }
+    } else if (nvidiaFgOn) {
       nvidiaFgActions.push({
         label: t('Turn off Frame Generation'),
         action: 'disable-frame-generation',
@@ -987,11 +991,14 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
         primary: heapActions.length === 0,
       })
     }
-    heapActions.push({
-      label: t('Turn off Frame Generation'),
-      action: 'disable-frame-generation',
-      primary: heapActions.length === 0,
-    })
+    const heapFg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
+    if (heapFg !== 'off' && heapFg !== 'default' && heapFg !== '0') {
+      heapActions.push({
+        label: t('Turn off Frame Generation'),
+        action: 'disable-frame-generation',
+        primary: heapActions.length === 0,
+      })
+    }
     if (config.launch.useMfgUnlocker) {
       heapActions.push({ label: t('Turn off built-in MFG-Unlocker'), action: 'disable-mfg-unlocker' })
     }
@@ -1092,12 +1099,7 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       if (config.launch.console === 'series-x') {
         cppResetActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
       }
-      const cppResolution = String(config.launch.resolution ?? '')
-      if (
-        config.launch.console === 'series-x' &&
-        isMidVramDesktop(vramGiB()) &&
-        (cppResolution === '3840x2160' || cppResolution === '3840x2400')
-      ) {
+      if (typeof midVramSeriesX4kIsRisky === 'function' && midVramSeriesX4kIsRisky()) {
         cppResetActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
       }
       if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
@@ -1206,12 +1208,7 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (config.launch.console === 'series-x') {
       cppActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
     }
-    const cppGenericResolution = String(config.launch.resolution ?? '')
-    if (
-      config.launch.console === 'series-x' &&
-      isMidVramDesktop(vramGiB()) &&
-      (cppGenericResolution === '3840x2160' || cppGenericResolution === '3840x2400')
-    ) {
+    if (typeof midVramSeriesX4kIsRisky === 'function' && midVramSeriesX4kIsRisky()) {
       cppActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
     }
     if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
@@ -1356,11 +1353,14 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
         primary: avActions.length === 0,
       })
     }
-    avActions.push({
-      label: t('Turn off Frame Generation'),
-      action: 'disable-frame-generation',
-      primary: avActions.length === 0,
-    })
+    const avFg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
+    if (avFg !== 'off' && avFg !== 'default' && avFg !== '0') {
+      avActions.push({
+        label: t('Turn off Frame Generation'),
+        action: 'disable-frame-generation',
+        primary: avActions.length === 0,
+      })
+    }
     if (config.launch.useMfgUnlocker) {
       avActions.push({ label: t('Turn off built-in MFG-Unlocker'), action: 'disable-mfg-unlocker' })
     }
@@ -1443,11 +1443,14 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
         primary: crashActions.length === 0,
       })
     }
-    crashActions.push({
-      label: t('Turn off Frame Generation'),
-      action: 'disable-frame-generation',
-      primary: crashActions.length === 0,
-    })
+    const gameCodeFg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
+    if (gameCodeFg !== 'off' && gameCodeFg !== 'default' && gameCodeFg !== '0') {
+      crashActions.push({
+        label: t('Turn off Frame Generation'),
+        action: 'disable-frame-generation',
+        primary: crashActions.length === 0,
+      })
+    }
     if (config.launch.useMfgUnlocker) {
       crashActions.push({ label: t('Turn off built-in MFG-Unlocker'), action: 'disable-mfg-unlocker' })
     }
@@ -1664,12 +1667,7 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (config.launch.console === 'series-x') {
       vramActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
     }
-    const hangResolution = String(config.launch.resolution ?? '')
-    if (
-      config.launch.console === 'series-x' &&
-      isMidVramDesktop(vramGiB()) &&
-      (hangResolution === '3840x2160' || hangResolution === '3840x2400')
-    ) {
+    if (typeof midVramSeriesX4kIsRisky === 'function' && midVramSeriesX4kIsRisky()) {
       vramActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
     }
     if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {

@@ -487,6 +487,7 @@ test('startup recovery renders localized notices and opens only the relevant des
   state.config.launch.asyncCompute = true
   state.config.launch.resolution = '3840x2160'
   state.isMidVramDesktop = () => true
+  state.midVramSeriesX4kIsRisky = () => true
   state.seriesXHighFgIsRisky = () => true
   state.fgWithVsyncIsRisky = () => true
   state.midVramInt8FgIsRisky = () => true
@@ -580,6 +581,7 @@ test('startup recovery renders localized notices and opens only the relevant des
   state.familyDriftIsActive = () => false
   state.fgWithVsyncIsRisky = () => false
   state.midVramInt8FgIsRisky = () => false
+  state.midVramSeriesX4kIsRisky = () => false
   state.isMidVramDesktop = () => false
   state.config.launch.resolution = undefined
   state.config.launch.asyncCompute = false
@@ -633,6 +635,7 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.ok(cppGpuReset.actions.some(a => a.action === 'play-anyway'))
   state.config.launch.resolution = '3840x2160'
   state.isMidVramDesktop = () => true
+  state.midVramSeriesX4kIsRisky = () => true
   state.seriesXHighFgIsRisky = () => true
   state.fgWithVsyncIsRisky = () => true
   state.midVramInt8FgIsRisky = () => true
@@ -718,6 +721,7 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.equal(cppGpuResetFamily.actions.find(a => a.action === 'apply-best-preset')?.label, 'Apply RTX preset')
   state.familyDriftIsActive = () => false
   state.isMidVramDesktop = () => false
+  state.midVramSeriesX4kIsRisky = () => false
   state.fgWithVsyncIsRisky = () => false
   state.midVramInt8FgIsRisky = () => false
   state.config.launch.useMfgUnlocker = false
@@ -848,7 +852,7 @@ test('startup recovery renders localized notices and opens only the relevant des
     amdCrashFgPagefile.actions.findIndex(a => a.action === 'setup-pagefile') <
       amdCrashFgPagefile.actions.findIndex(a => a.action === 'open-amd-driver'),
   )
-  state.settingValue = () => 'off'
+  state.settingValue = key => (key === 'frame_generation' ? '2x' : 'off')
   state.config.launch.useMfgUnlocker = true
   state.config.launch.console = 'series-s'
   state.config.launch.gpuCrashDiagnostics = true
@@ -969,7 +973,7 @@ test('startup recovery renders localized notices and opens only the relevant des
   state.fgWithVsyncIsRisky = () => false
   state.config.launch.asyncCompute = false
   state.config.launch.useMfgUnlocker = true
-  state.settingValue = () => 'off'
+  state.settingValue = key => (key === 'frame_generation' ? '2x' : 'off')
   state.config.launch.console = 'series-x'
   state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
   const heapPagefile = state.refineFailureNotice({
@@ -1015,6 +1019,7 @@ test('startup recovery renders localized notices and opens only the relevant des
   state.midVramSeriesX4kIsRisky = () => true
   state.seriesXHighFgIsRisky = () => true
   state.settingValue = key => {
+    if (key === 'frame_generation') return '2x'
     if (key === 'ray_reconstruction') return 'on'
     return 'off'
   }
@@ -1129,6 +1134,7 @@ test('startup recovery renders localized notices and opens only the relevant des
   state.midVramInt8FgIsRisky = () => true
   state.fgWithVsyncIsRisky = () => true
   state.settingValue = key => {
+    if (key === 'frame_generation') return '2x'
     if (key === 'ray_reconstruction') return 'on'
     return 'off'
   }
@@ -1325,6 +1331,7 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.equal(vramOom.actions[2].action, 'enable-gpu-crash-diagnostics')
   state.config.launch.resolution = '3840x2160'
   state.isMidVramDesktop = () => true
+  state.midVramSeriesX4kIsRisky = () => true
   const vramOom1440 = state.refineFailureNotice({ message: 'Out of VRAM (0xC0000409)', startupError: null })
   assert.equal(vramOom1440.actions[0].action, 'switch-series-s')
   assert.ok(vramOom1440.actions.some(a => a.action === 'set-resolution-1440'))
@@ -1333,6 +1340,7 @@ test('startup recovery renders localized notices and opens only the relevant des
       vramOom1440.actions.findIndex(a => a.action === 'set-resolution-1440'),
   )
   state.isMidVramDesktop = () => false
+  state.midVramSeriesX4kIsRisky = () => false
   state.config.launch.resolution = undefined
   state.config.launch.asyncCompute = true
   state.seriesXHighFgIsRisky = () => false
@@ -1467,6 +1475,7 @@ test('startup recovery renders localized notices and opens only the relevant des
   state.config.launch.console = 'series-s'
   state.config.launch.asyncCompute = false
   state.fgWithVsyncIsRisky = () => false
+  state.settingValue = key => (key === 'frame_generation' ? '2x' : 'off')
   state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
   const accessViolation = state.refineFailureNotice({
     message:
@@ -1510,6 +1519,7 @@ test('startup recovery renders localized notices and opens only the relevant des
   state.midVramInt8FgIsRisky = () => true
   state.config.launch.dlssInt8 = 'off'
   state.settingValue = key => {
+    if (key === 'frame_generation') return '2x'
     if (key === 'ray_reconstruction') return 'on'
     return 'off'
   }
