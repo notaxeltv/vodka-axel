@@ -1177,4 +1177,6 @@ export default {
   "Turn on NVIDIA Reflex": "NVIDIA Reflex’i aç",
   "NVIDIA Reflex On": "NVIDIA Reflex açık",
   "Set Rendering threads to 8": "Görüntü işleme iş parçacıklarını 8 yap",
+  "Set Resolution to 1440p": "Çözünürlüğü 1440p yap",
+  "Resolution: 2560×1440": "Çözünürlük: 2560×1440",
 } satisfies Record<string, string>

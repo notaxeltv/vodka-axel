@@ -1418,4 +1418,6 @@ export default {
   "Turn on NVIDIA Reflex": "開啟 NVIDIA Reflex",
   "NVIDIA Reflex On": "NVIDIA Reflex 已開啟",
   "Set Rendering threads to 8": "將算繪執行緒數設為 8",
+  "Set Resolution to 1440p": "將解析度設為 1440p",
+  "Resolution: 2560×1440": "解析度：2560×1440",
 } satisfies Record<string, string>

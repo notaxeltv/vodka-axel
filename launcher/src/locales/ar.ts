@@ -1177,4 +1177,6 @@ export default {
   "Turn on NVIDIA Reflex": "تفعيل NVIDIA Reflex",
   "NVIDIA Reflex On": "NVIDIA Reflex قيد التشغيل",
   "Set Rendering threads to 8": "ضبط خيوط معالجة الرسومات على 8",
+  "Set Resolution to 1440p": "تعيين الدقة إلى 1440p",
+  "Resolution: 2560×1440": "الدقة: 2560×1440",
 } satisfies Record<string, string>

@@ -1177,4 +1177,6 @@ export default {
   "Turn on NVIDIA Reflex": "Ativar NVIDIA Reflex",
   "NVIDIA Reflex On": "NVIDIA Reflex ligado",
   "Set Rendering threads to 8": "Definir threads de renderização como 8",
+  "Set Resolution to 1440p": "Definir Resolução como 1440p",
+  "Resolution: 2560×1440": "Resolução: 2560×1440",
 } satisfies Record<string, string>

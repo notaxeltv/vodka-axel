@@ -1390,4 +1390,6 @@ export default {
   "Turn on NVIDIA Reflex": "NVIDIA Reflex 켜기",
   "NVIDIA Reflex On": "NVIDIA Reflex 켜짐",
   "Set Rendering threads to 8": "렌더링 스레드를 8로 설정",
+  "Set Resolution to 1440p": "해상도를 1440p로 설정",
+  "Resolution: 2560×1440": "해상도: 2560×1440",
 } satisfies Record<string, string>

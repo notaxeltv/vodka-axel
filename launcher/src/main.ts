@@ -2048,6 +2048,31 @@ function renderSubrenderBannerOnPlay(): string {
     </div>`
 }
 
+function midVramSeriesX4kIsRisky(): boolean {
+  if (config.launch.console !== 'series-x' || !isMidVramDesktop(vramGiB())) return false
+  const res = String(config.launch.resolution ?? '')
+  return res === '3840x2160' || res === '3840x2400'
+}
+
+function renderMidVram4kBannerOnPlay(): string {
+  if (!midVramSeriesX4kIsRisky()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Resolution')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            '~12 GB Series X (e.g. RTX 3080): DLSS Quality + FG 2× + Reflex; prefer 1440p.',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="set-resolution-1440">${tx('Set Resolution to 1440p')}</button>
+      </div>
+    </div>`
+}
+
 function renderInt8FgBannerOnPlay(): string {
   if (!midVramInt8FgIsRisky()) return ''
   return `
@@ -2478,6 +2503,7 @@ function renderQuickGraphicsInner(): string {
     ${renderOverlayRemapperBannerOnPlay()}
     ${renderPrepareBannerOnPlay()}
     ${renderSubrenderBannerOnPlay()}
+    ${renderMidVram4kBannerOnPlay()}
     ${renderInt8FgBannerOnPlay()}
     ${renderRayReconstructionBannerOnPlay()}
     ${renderUltrawideBannerOnPlay()}
@@ -2637,6 +2663,9 @@ function renderTitleSettingRow(def: Definition): string {
   }
   if (def.key === 'reflex' && nvidiaFgWithoutReflex()) {
     extraAction = `<button type="button" class="btn sm" data-action="enable-reflex"><span>${tx('Turn on NVIDIA Reflex')}</span></button>`
+  }
+  if (isRes && midVramSeriesX4kIsRisky()) {
+    extraAction = `<button type="button" class="btn sm" data-action="set-resolution-1440"><span>${tx('Set Resolution to 1440p')}</span></button>`
   }
 
   let controlHtml = ''
@@ -5436,6 +5465,12 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       break
     case 'set-subrender-8':
       await setLaunchOptionValue('subrenderWorkers', 8)
+      break
+    case 'set-resolution-1440':
+      config.launch.resolution = '2560x1440'
+      await saveConfig(t('Resolution: 2560×1440')).catch(() => undefined)
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
       break
     case 'enable-gpu-crash-diagnostics':
       await setLaunchOptionValue('gpuCrashDiagnostics', true)
