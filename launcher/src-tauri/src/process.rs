@@ -1324,6 +1324,53 @@ fn commit_failure(lower: &str) -> bool {
         || lower.contains("windows commit limit reached")
 }
 
+/// Parse a trapping unimplemented-import line from the crash tail.
+/// Accepts both the loader crash-log form and the tracing form:
+/// - `larp: unimplemented import dll!symbol called`
+/// - `unimplemented import: called dll=… symbol=…`
+fn unimplemented_import(crash_tail: &str) -> Option<(&str, &str)> {
+    for line in crash_tail.lines() {
+        let line = line.trim();
+        let bang = line
+            .strip_prefix("larp: unimplemented import ")
+            .or_else(|| {
+                if line.starts_with("unimplemented import: ") {
+                    None
+                } else {
+                    line.strip_prefix("unimplemented import ")
+                }
+            })
+            .and_then(|rest| rest.strip_suffix(" called"));
+        if let Some(import) = bang {
+            if let Some((dll, symbol)) = import.split_once('!') {
+                if !dll.is_empty() && !symbol.is_empty() && !symbol.contains('!') {
+                    return Some((dll, symbol));
+                }
+            }
+        }
+        let fields = line
+            .strip_prefix("larp: unimplemented import: called ")
+            .or_else(|| line.strip_prefix("unimplemented import: called "));
+        if let Some(rest) = fields {
+            let mut dll = None;
+            let mut symbol = None;
+            for part in rest.split_whitespace() {
+                if let Some(value) = part.strip_prefix("dll=") {
+                    dll = Some(value.trim_matches([',', ';']));
+                } else if let Some(value) = part.strip_prefix("symbol=") {
+                    symbol = Some(value.trim_matches([',', ';']));
+                }
+            }
+            if let (Some(dll), Some(symbol)) = (dll, symbol) {
+                if !dll.is_empty() && !symbol.is_empty() {
+                    return Some((dll, symbol));
+                }
+            }
+        }
+    }
+    None
+}
+
 fn diagnose_run(kind: Kind, code: Option<i32>, panic: Option<&str>, crash_tail: &str) -> String {
     let Some(raw) = code else {
         return format!("{} ended unexpectedly", kind.label());
@@ -1338,6 +1385,18 @@ fn diagnose_run(kind: Kind, code: Option<i32>, panic: Option<&str>, crash_tail: 
     }
     if lower.contains("llvm error: out of memory") {
         return format!("{} stopped because LLVM ran out of memory (0x{hex:08X}). Close heavy apps and check the Windows pagefile.", kind.label());
+    }
+    if let Some((dll, symbol)) = unimplemented_import(&lower) {
+        return format!(
+            "{} stopped on an unimplemented import (0x{hex:08X}): {dll}!{symbol}. The game build is missing that GDK/runtime DLL beside the title, or this VODKA build does not implement it yet. Re-check your game folder and launcher.log.",
+            kind.label()
+        );
+    }
+    if lower.contains("loadlibraryexw(") && lower.contains("os error 998") {
+        return format!(
+            "{} hit LoadLibraryExW os error 998 (0x{hex:08X}). Clear AppData\\Roaming\\app.skuza.vodka\\cache\\images, close overlays/antivirus, and try Play again.",
+            kind.label()
+        );
     }
     // Mip and audio workers can recover from panics. A subsequent fault,
     // GPU failure or unrelated exit code takes precedence over that panic.
@@ -1872,6 +1931,43 @@ mod tests {
         ] {
             assert!(!text.contains("internal VODKA error") && !text.contains("VRAM"), "{text}");
         }
+    }
+
+    #[test]
+    fn unimplemented_import_beats_generic_fail_fast() {
+        let code = Some(0xC000_0409_u32 as i32);
+        let panic = Some("panicked at mips.rs:42");
+        for tail in [
+            "larp: unimplemented import libHttpClient.GDK.dll!HCInitialize called",
+            "unimplemented import libHttpClient.GDK.dll!HCInitialize called",
+            "unimplemented import: called dll=libHttpClient.GDK.dll symbol=HCInitialize",
+        ] {
+            let message = diagnose_run(Kind::Play, code, panic, tail);
+            assert!(
+                message.contains("unimplemented import (0xC0000409): libhttpclient.gdk.dll!hcinitialize"),
+                "{message}"
+            );
+            assert!(!message.contains("internal VODKA error"), "{message}");
+            assert!(!message.contains("This code alone"), "{message}");
+        }
+        assert!(
+            diagnose_run(Kind::Play, code, panic, "")
+                .contains("internal VODKA error")
+        );
+    }
+
+    #[test]
+    fn loadlibrary_os_error_998_is_surfaced() {
+        let code = Some(1);
+        let tail = r"Error: LoadLibraryExW(C:\Users\x\AppData\Roaming\app.skuza.vodka\cache\images\larp-image-12fcea8f20a2828b.dll) failed: Invalid access to memory location. (os error 998)";
+        let message = diagnose_run(Kind::Play, code, None, tail);
+        assert!(message.contains("os error 998"), "{message}");
+        assert!(
+            message.contains(r"AppData\Roaming\app.skuza.vodka\cache\images"),
+            "{message}"
+        );
+        assert!(message.contains("overlays/antivirus"), "{message}");
+        assert!(!message.contains("ended with exit code"), "{message}");
     }
 
     #[test]

@@ -201,9 +201,9 @@ pub fn preset_matches(
         let up = upscaler.trim().to_ascii_lowercase();
         let mode = upscaler_mode.trim().to_ascii_lowercase();
         let fg = frame_generation.trim().to_ascii_lowercase();
-        let gen = frame_generator.trim().to_ascii_lowercase();
+        let generator = frame_generator.trim().to_ascii_lowercase();
         let reflex = reflex.trim().to_ascii_lowercase();
-        if up != "dlss" || mode != "quality" || fg != "2x" || gen != "dlss" || reflex != "on" {
+        if up != "dlss" || mode != "quality" || fg != "2x" || generator != "dlss" || reflex != "on" {
             return false;
         }
     } else if !stack_family_matches(vendor, upscaler, frame_generation, frame_generator) {
@@ -611,9 +611,10 @@ fn check_nvprofile(facts: &Facts, exe: &Path, root: &Path) -> Option<Check> {
     }
     let title = "NVIDIA shader cache profile";
     let code = command(exe).current_dir(root).arg("nvprofile").status().ok()?.code();
+    // nvprofile only ORs bit 0x40000000 (#1486); it does not select a 2 GB / 512 MB heap size.
     Some(match code {
-        Some(0) => Check::new("nvprofile", title, Status::Ok, "The driver's shader heap is raised for vodka.exe (fewer 0x887A0005 device resets)."),
-        Some(2) => Check::new("nvprofile", title, Status::Warn, "The driver's shader heap is at its default 512 MB: 8–12 GB cards can hit 0x887A0005 device resets.")
+        Some(0) => Check::new("nvprofile", title, Status::Ok, "The NVIDIA shader-heap profile bit is set for vodka.exe (fewer 0x887A0005 device resets)."),
+        Some(2) => Check::new("nvprofile", title, Status::Warn, "The NVIDIA shader-heap profile bit is not set for vodka.exe: 8–12 GB cards can hit 0x887A0005 device resets.")
             .fix("Apply NVIDIA profile", true, false),
         _ => Check::new("nvprofile", title, Status::Info, "Could not be checked."),
     })

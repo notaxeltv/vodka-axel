@@ -1416,7 +1416,7 @@ function renderNvprofileBannerOnPlay(): string {
         <span class="dot warn"></span>
         <span>
           <strong>${tx('NVIDIA shader cache profile')}</strong>
-          <span class="mfg-inline-sub">${tx('Raise the driver shader heap for fewer 0x887A0005 resets on 8–12 GB cards.')}</span>
+          <span class="mfg-inline-sub">${tx('Set the NVIDIA shader-heap profile bit for fewer 0x887A0005 resets on 8–12 GB cards.')}</span>
         </span>
       </div>
       <div class="mfg-inline-actions">
@@ -2867,6 +2867,7 @@ function renderRuntimeBadgeHtml(status: string): string {
   if (status === 'Verified') return `${icons.shieldCheck}<span>${tx('SHA-256 Verified')}</span>`
   if (status === 'Downloading') return `<span class="dot live"></span><span>${tx('Downloading')}</span>`
   if (status === 'Installed') return `<span class="dot warn"></span><span>${tx('Hash Mismatch')}</span>`
+  if (status === 'NotNeeded') return `<span class="dot ok"></span><span>${tx('Not needed on this GPU')}</span>`
   return `<span class="dot hollow"></span><span>${tx('Missing')}</span>`
 }
 
@@ -2879,20 +2880,25 @@ function renderRuntimes(): string {
     ? [...recommended, ...optional]
         .map((pkg, index) => {
           const isDownloading = runtimeBusy && runtimeProgress?.id === pkg.id
-          const status = isDownloading ? 'Downloading' : pkg.status
+          const notNeeded = pkg.id === 'mfg' && !needsMfgUnlocker(hardware)
+          const status = isDownloading ? 'Downloading' : notNeeded ? 'NotNeeded' : pkg.status
           const installLabel = pkg.status === 'Installed' ? t('Repair') : t('Install')
-          const highlight = runtimeHighlights[pkg.id]
+          const highlight = notNeeded ? 'Not needed on this GPU' : runtimeHighlights[pkg.id]
           const folderDisp = pkg.folder ? `${pkg.folder}\\` : '.\\'
           const dotCls =
-            status === 'Verified'
+            status === 'Verified' || status === 'NotNeeded'
               ? 'ok'
               : status === 'Downloading'
                 ? 'live'
                 : status === 'Installed'
                   ? 'warn'
                   : 'hollow'
-          const missingNote = pkg.missing.length ? t('Missing: {0}', pkg.missing.join(', ')) : ''
-          const mismatchNote = pkg.mismatched.length ? t('SHA-256 differs: {0}', pkg.mismatched.join(', ')) : ''
+          const missingNote = notNeeded
+            ? t('Not needed: this GPU has DLSS Multi Frame Generation (up to 4×) built in.')
+            : pkg.missing.length
+              ? t('Missing: {0}', pkg.missing.join(', '))
+              : ''
+          const mismatchNote = !notNeeded && pkg.mismatched.length ? t('SHA-256 differs: {0}', pkg.mismatched.join(', ')) : ''
 
           return `
             ${index === recommended.length ? `<h3 class="adv-section-title">${tx('Other downloads')}</h3>` : ''}
@@ -2911,7 +2917,7 @@ function renderRuntimes(): string {
               <div class="runtime-actions" role="group" aria-labelledby="package-${esc(pkg.id)}">
                 <span class="verify-badge" id="badge-${esc(pkg.id)}" data-status="${esc(status)}">${renderRuntimeBadgeHtml(status)}</span>
                 ${
-                  pkg.status !== 'Verified'
+                  pkg.status !== 'Verified' && !notNeeded
                     ? `<button type="button" class="btn sm primary" data-runtime="${esc(pkg.id)}" data-unavailable="${!config.paths.larpExe}">${icons.download}<span>${installLabel}</span></button>`
                     : ''
                 }
@@ -3006,11 +3012,12 @@ function drawRuntimeProgress(): void {
         fill.style.width = pct != null ? `${pct}%` : '34%'
       }
     } else {
+      const displayStatus = pkg.id === 'mfg' && !needsMfgUnlocker(hardware) ? 'NotNeeded' : pkg.status
       slot.hidden = true
-      badge.dataset.status = pkg.status
-      badge.innerHTML = renderRuntimeBadgeHtml(pkg.status)
+      badge.dataset.status = displayStatus
+      badge.innerHTML = renderRuntimeBadgeHtml(displayStatus)
       if (dot) {
-        dot.className = 'dot ' + (pkg.status === 'Verified' ? 'ok' : pkg.status === 'Installed' ? 'warn' : 'hollow')
+        dot.className = 'dot ' + (displayStatus === 'Verified' || displayStatus === 'NotNeeded' ? 'ok' : displayStatus === 'Installed' ? 'warn' : 'hollow')
       }
     }
   }
