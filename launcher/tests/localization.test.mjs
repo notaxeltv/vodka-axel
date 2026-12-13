@@ -443,6 +443,15 @@ test('startup recovery renders localized notices and opens only the relevant des
   const shaderCrash = state.refineFailureNotice({ message: shaderCrashMessage, startupError: null })
   assert.equal(shaderCrash.actions[0].action, 'setup-pagefile')
   assert.equal(shaderCrash.actions[0].primary, true)
+  const unsupportedGpuMessage =
+    'Unsupported GPU (exit 78): Your GPU does not support DirectX 12 Hardware Ray Tracing (DXR), which the game requires (RTX 20-series / RX 6000-series or newer).'
+  const unsupportedGpu = state.refineFailureNotice({ message: unsupportedGpuMessage, startupError: null })
+  assert.equal(unsupportedGpu.actions[0].action, 'notice-open-setup')
+  assert.equal(unsupportedGpu.actions[0].primary, true)
+  state.setupChecks = [{ id: 'gpupref', fix: true, detail: 'This PC has more than one GPU.' }]
+  const bare409 = state.refineFailureNotice({ message: 'internal VODKA error: 0xc0000409', startupError: null })
+  assert.equal(bare409.actions[0].action, 'setup-gpupref')
+  assert.equal(bare409.actions[0].primary, true)
 })
 
 test('save import results and option changes render localized, escaped labels', async () => {

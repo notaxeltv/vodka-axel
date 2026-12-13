@@ -555,6 +555,21 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       ],
     }
   }
+  if (/Unsupported GPU \(exit 78\)/i.test(raw)) {
+    return {
+      text: raw,
+      actions: [{ label: t('Open PC Setup'), action: 'notice-open-setup', primary: true }, logs],
+    }
+  }
+  if (/AMD shader compiler crashed/i.test(raw) || /Crash \(0xC0000005 in AMD shader compiler\)/i.test(raw)) {
+    return {
+      text: raw,
+      actions: [
+        { label: 'Open Logs Folder', action: 'open-logs', primary: true },
+        { label: t('Open PC Setup'), action: 'notice-open-setup' },
+      ],
+    }
+  }
   if (/illegal instruction \(0xC000001D\)/i.test(raw)) {
     return {
       text: raw,
@@ -633,6 +648,17 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
   // Keep bare 0xC0000409 as logs-only (#216). LLVM OOM and pagefile commit
   // failures still get pagefile CTAs below even when the exit code is 0xC0000409.
   if (/internal VODKA error|0xc0000409/i.test(raw) && !isVramOom && !isLlvmOom && !isPagefileOom) {
+    const gpupref = setupChecks.find(c => c.id === 'gpupref')
+    if (gpupref?.fix) {
+      return {
+        text: raw,
+        actions: [
+          { label: t('Use High performance GPU'), action: 'setup-gpupref', primary: true },
+          { label: t('Open PC Setup'), action: 'notice-open-setup' },
+          logs,
+        ],
+      }
+    }
     return { text: raw, actions: [logs] }
   }
   const missingFixes = setupChecks.filter(isBulkSetupFix)
@@ -1535,6 +1561,29 @@ function renderNvprofileBannerOnPlay(): string {
     </div>`
 }
 
+function renderGpuPreferenceBannerOnPlay(): string {
+  const check = setupChecks.find(c => c.id === 'gpupref')
+  if (check?.status !== 'warn' || !check.fix) return ''
+  const sub = check.detail
+    ? backendText(check.detail)
+    : tx(
+        'This PC has more than one GPU. Windows may run the game on the integrated one (very slow, or 0xC0000409 crashes).',
+      )
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('GPU used by vodka.exe')}</strong>
+          <span class="mfg-inline-sub">${sub}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="setup-gpupref">${tx('Use High performance GPU')}</button>
+      </div>
+    </div>`
+}
+
 function renderOverlayRemapperBannerOnPlay(): string {
   const detailParts: string[] = []
   let overlayWarn = false
@@ -1692,6 +1741,7 @@ function renderQuickGraphicsInner(): string {
     </div>
     ${renderXessBannerOnPlay()}
     ${renderNvprofileBannerOnPlay()}
+    ${renderGpuPreferenceBannerOnPlay()}
     ${renderOverlayRemapperBannerOnPlay()}
     ${renderMfgBannerOnPlay()}`
 }
@@ -4735,6 +4785,14 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
         const ok = await applySetupFix('nvprofile')
         await refreshSetup()
         setNotice(setupResults.nvprofile, !ok)
+      }
+      break
+    case 'setup-gpupref':
+      if (setupChecks.some(c => c.id === 'gpupref' && c.fix)) {
+        const ok = await applySetupFix('gpupref')
+        await refreshSetup()
+        setNotice(setupResults.gpupref, !ok)
+        updateQuickGraphics()
       }
       break
     case 'setup-fix': {
