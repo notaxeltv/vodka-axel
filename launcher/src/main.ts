@@ -693,6 +693,9 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
         primary: true,
       })
     }
+    if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+      nvidiaFgActions.push({ label: t('Get the latest driver'), action: 'setup-driver' })
+    }
     nvidiaFgActions.push(logs)
     return { text: raw, actions: nvidiaFgActions }
   }
@@ -700,6 +703,9 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     const heapActions: NoticeAction[] = [
       { label: t('Turn off Frame Generation'), action: 'disable-frame-generation', primary: true },
     ]
+    if (setupChecks.some(c => c.id === 'pagefile' && c.fix)) {
+      heapActions.push({ label: 'Set Pagefile to System Managed', action: 'setup-pagefile' })
+    }
     if (
       setupChecks.some(
         c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
@@ -835,6 +841,17 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (config.launch.useMfgUnlocker) {
       avActions.push({ label: t('Turn off built-in MFG-Unlocker'), action: 'disable-mfg-unlocker' })
     }
+    const int8 = String(config.launch.dlssInt8 ?? 'off').trim().toLowerCase()
+    if (
+      /DLSS INT8 Off/i.test(raw) ||
+      /dlss int8 provides frame generation/i.test(raw) ||
+      (int8 !== '' && int8 !== 'off')
+    ) {
+      avActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
+    }
+    if (setupChecks.some(c => c.id === 'pagefile' && c.fix)) {
+      avActions.push({ label: 'Set Pagefile to System Managed', action: 'setup-pagefile' })
+    }
     avActions.push(logs)
     return { text: raw, actions: avActions }
   }
@@ -848,6 +865,9 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     }
     if (!config.launch.disableNativeMods) {
       crashActions.push({ label: t('Turn off native mods'), action: 'disable-native-mods' })
+    }
+    if (setupChecks.some(c => c.id === 'pagefile' && c.fix)) {
+      crashActions.push({ label: 'Set Pagefile to System Managed', action: 'setup-pagefile' })
     }
     crashActions.push({ label: t('Open Mods'), action: 'notice-open-mods' })
     crashActions.push(logs)

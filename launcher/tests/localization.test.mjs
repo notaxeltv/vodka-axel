@@ -521,45 +521,64 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.equal(amdCrash.actions[1].action, 'open-amd-driver')
   assert.ok(amdCrash.actions.some(a => a.action === 'open-logs'))
   state.config.launch.useMfgUnlocker = true
-  const nvidiaFgCrash = state.refineFailureNotice({
+  state.setupChecks = [{ id: 'driver', fix: true, title: 'Driver' }]
+  const nvidiaFgDriver = state.refineFailureNotice({
     message:
       'Crash (0xC0000005 in NVIDIA / Frame Gen driver): Try turning off Built-in MFG-Unlocker or Frame Generation, and update your NVIDIA driver.',
     startupError: null,
   })
-  assert.equal(nvidiaFgCrash.actions[0].action, 'disable-mfg-unlocker')
-  assert.equal(nvidiaFgCrash.actions[0].primary, true)
-  assert.ok(nvidiaFgCrash.actions.some(a => a.action === 'disable-frame-generation'))
-  const heap = state.refineFailureNotice({
+  assert.equal(nvidiaFgDriver.actions[0].action, 'disable-mfg-unlocker')
+  assert.equal(nvidiaFgDriver.actions[0].primary, true)
+  assert.ok(nvidiaFgDriver.actions.some(a => a.action === 'disable-frame-generation'))
+  assert.ok(nvidiaFgDriver.actions.some(a => a.action === 'setup-driver'))
+  assert.equal(
+    nvidiaFgDriver.actions.find(a => a.action === 'setup-driver')?.label,
+    'Get the latest driver',
+  )
+  state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
+  const heapPagefile = state.refineFailureNotice({
     message: 'Heap corruption (0xC0000374): overlays or Frame Generation can corrupt the process heap.',
     startupError: null,
   })
-  assert.equal(heap.actions[0].action, 'disable-frame-generation')
-  assert.equal(heap.actions[0].primary, true)
-  assert.ok(heap.actions.some(a => a.action === 'open-logs'))
-  state.setupChecks = [{ id: 'overlays', status: 'warn', detail: 'Discord overlay is running.' }]
+  assert.equal(heapPagefile.actions[0].action, 'disable-frame-generation')
+  assert.equal(heapPagefile.actions[0].primary, true)
+  assert.ok(heapPagefile.actions.some(a => a.action === 'setup-pagefile'))
+  assert.ok(heapPagefile.actions.some(a => a.action === 'open-logs'))
+  state.setupChecks = [
+    { id: 'pagefile', fix: true, detail: 'Pagefile is custom.' },
+    { id: 'overlays', status: 'warn', detail: 'Discord overlay is running.' },
+  ]
   const heapOverlays = state.refineFailureNotice({
     message: 'Heap corruption (0xC0000374): overlays or Frame Generation can corrupt the process heap.',
     startupError: null,
   })
   assert.equal(heapOverlays.actions[0].action, 'disable-frame-generation')
   assert.equal(heapOverlays.actions[0].primary, true)
+  assert.ok(heapOverlays.actions.some(a => a.action === 'setup-pagefile'))
   assert.ok(heapOverlays.actions.some(a => a.action === 'open-logs'))
   assert.ok(heapOverlays.actions.some(a => a.action === 'notice-open-setup'))
-  state.setupChecks = []
-  const gameCode = state.refineFailureNotice({
+  state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
+  const gameCodePagefile = state.refineFailureNotice({
     message: 'Crash (0xC0000005 inside game code): restore unmodified .rpf files.',
     startupError: null,
   })
-  assert.ok(gameCode.actions.some(a => a.action === 'disable-native-mods'))
-  assert.ok(gameCode.actions.some(a => a.action === 'notice-open-mods'))
+  assert.ok(gameCodePagefile.actions.some(a => a.action === 'disable-native-mods'))
+  assert.ok(gameCodePagefile.actions.some(a => a.action === 'setup-pagefile'))
+  assert.ok(gameCodePagefile.actions.some(a => a.action === 'notice-open-mods'))
+  assert.ok(
+    gameCodePagefile.actions.findIndex(a => a.action === 'setup-pagefile') <
+      gameCodePagefile.actions.findIndex(a => a.action === 'notice-open-mods'),
+  )
   state.config.launch.disableNativeMods = true
   const rpfRestore = state.refineFailureNotice({
     message: 'Check that your Windows pagefile is System Managed and restore unmodified .rpf files.',
     startupError: null,
   })
   assert.ok(rpfRestore.actions.some(a => a.action === 'notice-open-mods'))
+  assert.ok(rpfRestore.actions.some(a => a.action === 'setup-pagefile'))
   assert.ok(!rpfRestore.actions.some(a => a.action === 'disable-native-mods'))
   state.config.launch.disableNativeMods = false
+  state.setupChecks = []
   state.setupChecks = [{ id: 'mmcss', fix: true, detail: 'Stopped. Start it so the mixer can use Pro Audio priority.' }]
   const mmcss = state.refineFailureNotice({
     message: 'Play: audio crackle on the mixer.',
@@ -623,14 +642,27 @@ test('startup recovery renders localized notices and opens only the relevant des
   state.setupChecks = []
   state.settingValue = () => 'off'
   state.config.launch.useMfgUnlocker = true
+  state.config.launch.dlssInt8 = 'm-perf'
+  state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
   const accessViolation = state.refineFailureNotice({
-    message: 'Crash (0xC0000005 access violation): try Frame Generation Off.',
+    message:
+      'Crash (0xC0000005 access violation): Try Frame Generation Off or DLSS INT8 Off, ensure Windows pagefile is System Managed, and check crashes.log in Open Logs Folder.',
     startupError: null,
   })
   assert.equal(accessViolation.actions[0].action, 'disable-frame-generation')
   assert.equal(accessViolation.actions[0].primary, true)
   assert.ok(accessViolation.actions.some(a => a.action === 'disable-mfg-unlocker'))
+  assert.ok(accessViolation.actions.some(a => a.action === 'disable-dlss-int8'))
+  assert.ok(accessViolation.actions.some(a => a.action === 'setup-pagefile'))
+  state.config.launch.dlssInt8 = 'off'
+  const accessViolationInt8Msg = state.refineFailureNotice({
+    message: 'Crash (0xC0000005 access violation): dlss int8 provides frame generation',
+    startupError: null,
+  })
+  assert.ok(accessViolationInt8Msg.actions.some(a => a.action === 'disable-dlss-int8'))
+  assert.ok(accessViolationInt8Msg.actions.some(a => a.action === 'setup-pagefile'))
   state.config.launch.useMfgUnlocker = false
+  state.setupChecks = []
   const hangWatchdog = state.refineFailureNotice({
     message: '30-Second Hang Watchdog (0xC0000005): A game frame stalled. Click Play again.',
     startupError: null,
