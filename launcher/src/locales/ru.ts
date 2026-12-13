@@ -1298,6 +1298,7 @@ export default {
   "close browsers and overlays (Discord, GeForce Experience, RivaTuner)": "закройте браузеры и программы с оверлеями (Discord, GeForce Experience, RivaTuner)",
   "full": "полная",
   "game ": "игры",
+  "For diagnosis, set the LARP_RT=off Windows environment variable before launch to test without hardware ray tracing.": "Для диагностики перед запуском задайте переменную среды Windows LARP_RT=off, чтобы проверить игру без аппаратной трассировки лучей.",
   "lower Texture Detail (-1 or -2)": "снизьте детализацию текстур на 1 или 2 уровня",
   "lower Upscaler Mode to Balanced or Performance": "в режиме масштабирования выберите «Баланс» или «Производительность»",
   "ms": "мс",

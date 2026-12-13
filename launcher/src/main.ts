@@ -676,6 +676,9 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (config.launch.console === 'series-x') {
       tips.push(t('try Series S profile to cut VRAM usage'))
     }
+    if (gpuKind() === 'amd' && gpuCode === '887a0006') {
+      tips.push(t('For diagnosis, set the LARP_RT=off Windows environment variable before launch to test without hardware ray tracing.'))
+    }
     if (warnings.length > 0) {
       tips.push(t('check {0} in PC Setup', warnings.map(w => t(w.title)).join(', ')))
     }

@@ -1282,6 +1282,7 @@ export default {
   "for smooth 60+ FPS on AMD and Intel GPUs.": "pour obtenir une fluidité supérieure à 60 images/s sur les GPU AMD et Intel.",
   "full": "complet",
   "game ": "jeu ",
+  "For diagnosis, set the LARP_RT=off Windows environment variable before launch to test without hardware ray tracing.": "Pour le diagnostic, définissez la variable d’environnement Windows LARP_RT=off avant le lancement afin de tester sans ray tracing matériel.",
   "lower Texture Detail (-1 or -2)": "réduisez le détail des textures (−1 ou −2)",
   "lower Upscaler Mode to Balanced or Performance": "passez le mode de mise à l’échelle sur Équilibré ou Performance",
   "ms": "ms",

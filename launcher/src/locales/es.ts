@@ -1045,6 +1045,7 @@ export default {
   "check {0} in PC Setup": "revisa {0} en Configuración del PC",
   "close browsers and overlays (Discord, GeForce Experience, RivaTuner)": "cierra los navegadores y las superposiciones (Discord, GeForce Experience, RivaTuner)",
   "full": "completo",
+  "For diagnosis, set the LARP_RT=off Windows environment variable before launch to test without hardware ray tracing.": "Para diagnosticar, establece la variable de entorno de Windows LARP_RT=off antes de iniciar y prueba sin trazado de rayos por hardware.",
   "lower Texture Detail (-1 or -2)": "reduce el detalle de texturas (-1 o -2)",
   "lower Upscaler Mode to Balanced or Performance": "cambia el modo de reescalado a Equilibrado o Rendimiento",
   "ms": "ms",

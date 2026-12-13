@@ -1045,6 +1045,7 @@ export default {
   "check {0} in PC Setup": "PC kurulumu bölümünde {0} ayarını denetleyin",
   "close browsers and overlays (Discord, GeForce Experience, RivaTuner)": "tarayıcıları ve oyun içi katmanları (Discord, GeForce Experience, RivaTuner) kapatın",
   "full": "tam",
+  "For diagnosis, set the LARP_RT=off Windows environment variable before launch to test without hardware ray tracing.": "Teşhis için başlatmadan önce Windows ortam değişkeni LARP_RT=off ayarlayarak donanım ışın izlemesi olmadan deneyin.",
   "lower Texture Detail (-1 or -2)": "doku ayrıntısını düşürün (-1 veya -2)",
   "lower Upscaler Mode to Balanced or Performance": "yükseltici modunu Dengeli veya Performans olarak değiştirin",
   "ms": "ms",

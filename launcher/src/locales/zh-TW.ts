@@ -1275,6 +1275,7 @@ export default {
   "full": "完整",
   "game ": "遊戲",
   "jumps, and PC key prompts match your bindings.": "跳躍，且 PC 按鍵提示與你的繫結一致。",
+  "For diagnosis, set the LARP_RT=off Windows environment variable before launch to test without hardware ray tracing.": "為便於診斷，請在啟動前將 Windows 環境變數設為 LARP_RT=off，以測試在不使用硬體光追時是否仍會當機。",
   "lower Texture Detail (-1 or -2)": "將材質細節降低 1 或 2 級",
   "lower Upscaler Mode to Balanced or Performance": "將超解析度模式調為平衡或效能",
   "ms": "毫秒",

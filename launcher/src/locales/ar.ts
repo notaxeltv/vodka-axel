@@ -1045,6 +1045,7 @@ export default {
   "check {0} in PC Setup": "تحقّق من {0} في «إعداد الكمبيوتر»",
   "close browsers and overlays (Discord, GeForce Experience, RivaTuner)": "أغلق المتصفحات وبرامج العرض فوق اللعبة (Discord وGeForce Experience وRivaTuner)",
   "full": "كامل",
+  "For diagnosis, set the LARP_RT=off Windows environment variable before launch to test without hardware ray tracing.": "للتشخيص، اضبط متغير بيئة Windows LARP_RT=off قبل التشغيل لاختبار اللعبة دون تتبع الأشعة بالأجهزة.",
   "lower Texture Detail (-1 or -2)": "اخفض تفاصيل الخامات إلى ‎-1 أو ‎-2",
   "lower Upscaler Mode to Balanced or Performance": "اخفض وضع رفع الدقة إلى «متوازن» أو «الأداء»",
   "ms": "مللي ثانية",

@@ -1240,6 +1240,7 @@ export default {
   "close browsers and overlays (Discord, GeForce Experience, RivaTuner)": "关闭浏览器和叠加层（Discord、GeForce Experience、RivaTuner）",
   "full": "完整",
   "game ": "游戏",
+  "For diagnosis, set the LARP_RT=off Windows environment variable before launch to test without hardware ray tracing.": "为便于诊断，请在启动前将 Windows 环境变量设为 LARP_RT=off，以测试在不使用硬件光追时是否仍会崩溃。",
   "lower Texture Detail (-1 or -2)": "将纹理细节降低 1 或 2 级",
   "lower Upscaler Mode to Balanced or Performance": "将超分辨率模式调为平衡或性能",
   "ms": "毫秒",
