@@ -1410,4 +1410,6 @@ export default {
   "Running. The mixer can use Windows Pro Audio priority (less crackle).": "正在執行。混音器可以使用 Windows Pro Audio 優先順序（減少爆音）。",
   "MMCSS set to Automatic and started.": "已將 MMCSS 設為自動並啟動。",
   "Windows MMCSS is stopped or disabled. The mixer cannot use Pro Audio priority — audio crackle is likely.": "Windows MMCSS 已停止或停用。混音器無法使用 Pro Audio 優先順序 — 音訊很可能出現爆音。",
+  "DLSS INT8": "DLSS INT8",
+  "Turn off built-in MFG-Unlocker": "關閉內建 MFG-Unlocker",
 } satisfies Record<string, string>

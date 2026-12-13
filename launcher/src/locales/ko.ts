@@ -1382,4 +1382,6 @@ export default {
   "Running. The mixer can use Windows Pro Audio priority (less crackle).": "실행 중. 믹서가 Windows Pro Audio 우선 순위를 사용할 수 있습니다(잡음 감소).",
   "MMCSS set to Automatic and started.": "MMCSS를 자동으로 설정하고 시작했습니다.",
   "Windows MMCSS is stopped or disabled. The mixer cannot use Pro Audio priority — audio crackle is likely.": "Windows MMCSS가 중지되었거나 사용되지 않습니다. 믹서가 Pro Audio 우선 순위를 쓸 수 없어 오디오 잡음이 날 수 있습니다.",
+  "DLSS INT8": "DLSS INT8",
+  "Turn off built-in MFG-Unlocker": "내장 MFG-Unlocker 끄기",
 } satisfies Record<string, string>

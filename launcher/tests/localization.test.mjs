@@ -461,6 +461,15 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.equal(amdCrash.actions[0].primary, true)
   assert.equal(amdCrash.actions[1].action, 'open-amd-driver')
   assert.ok(amdCrash.actions.some(a => a.action === 'open-logs'))
+  state.config.launch.useMfgUnlocker = true
+  const nvidiaFgCrash = state.refineFailureNotice({
+    message:
+      'Crash (0xC0000005 in NVIDIA / Frame Gen driver): Try turning off Built-in MFG-Unlocker or Frame Generation, and update your NVIDIA driver.',
+    startupError: null,
+  })
+  assert.equal(nvidiaFgCrash.actions[0].action, 'disable-mfg-unlocker')
+  assert.equal(nvidiaFgCrash.actions[0].primary, true)
+  assert.ok(nvidiaFgCrash.actions.some(a => a.action === 'disable-frame-generation'))
   const gameCode = state.refineFailureNotice({
     message: 'Crash (0xC0000005 inside game code): restore unmodified .rpf files.',
     startupError: null,

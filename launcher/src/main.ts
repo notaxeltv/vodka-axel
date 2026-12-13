@@ -605,6 +605,25 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       ],
     }
   }
+  if (/Crash \(0xC0000005 in NVIDIA \/ Frame Gen driver\)/i.test(raw)) {
+    const nvidiaFgActions: NoticeAction[] = []
+    if (config.launch.useMfgUnlocker) {
+      nvidiaFgActions.push({
+        label: t('Turn off built-in MFG-Unlocker'),
+        action: 'disable-mfg-unlocker',
+        primary: true,
+      })
+      nvidiaFgActions.push({ label: t('Turn off Frame Generation'), action: 'disable-frame-generation' })
+    } else {
+      nvidiaFgActions.push({
+        label: t('Turn off Frame Generation'),
+        action: 'disable-frame-generation',
+        primary: true,
+      })
+    }
+    nvidiaFgActions.push(logs)
+    return { text: raw, actions: nvidiaFgActions }
+  }
   if (/Heap corruption \(0xC0000374\)/i.test(raw)) {
     const heapActions: NoticeAction[] = [
       { label: t('Turn off Frame Generation'), action: 'disable-frame-generation', primary: true },
@@ -1959,6 +1978,82 @@ function renderPrepareBannerOnPlay(): string {
     </div>`
 }
 
+function renderInt8FgBannerOnPlay(): string {
+  if (!midVramInt8FgIsRisky()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('DLSS INT8')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'DLSS INT8 with Frame Generation on ~10–12 GB NVIDIA (e.g. RTX 3080) often crashes in game code. Prefer DLSS INT8 Off or Frame Generation Off.',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="disable-dlss-int8">${tx('Turn off DLSS INT8')}</button>
+      </div>
+    </div>`
+}
+
+function renderRayReconstructionBannerOnPlay(): string {
+  if (!midVramRrIsRisky()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Ray Reconstruction')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'Ray Reconstruction on ~10–12 GB NVIDIA (e.g. RTX 3080) often causes 0x887A0006 device removals. Prefer Off.',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="disable-ray-reconstruction">${tx('Turn off Ray Reconstruction')}</button>
+      </div>
+    </div>`
+}
+
+function renderUltrawideBannerOnPlay(): string {
+  if (ultrawideResolutionIsRisky()) {
+    return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Ultrawide')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'Ultrawide with a fixed Resolution undersizes the back-buffer and can assert (0x80000003). Set Resolution to Default.',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="ultrawide-resolution-default">${tx('Set Resolution to Default')}</button>
+      </div>
+    </div>`
+  }
+  if (ultrawideFgIsRisky()) {
+    return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Ultrawide')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'Ultrawide + Frame Generation often presents no generated frames and burns VRAM on ~12 GB cards. Prefer Frame Generation Off.',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="disable-frame-generation">${tx('Turn off Frame Generation')}</button>
+      </div>
+    </div>`
+  }
+  return ''
+}
+
 function renderHdrBannerOnPlay(): string {
   if (settingValue('hdr') !== 'on') return ''
   return `
@@ -2190,6 +2285,9 @@ function renderQuickGraphicsInner(): string {
     ${renderAmdGpuBannerOnPlay()}
     ${renderOverlayRemapperBannerOnPlay()}
     ${renderPrepareBannerOnPlay()}
+    ${renderInt8FgBannerOnPlay()}
+    ${renderRayReconstructionBannerOnPlay()}
+    ${renderUltrawideBannerOnPlay()}
     ${renderHdrBannerOnPlay()}
     ${renderNativeModsBannerOnPlay()}
     ${renderDualSenseBannerOnPlay()}
@@ -2416,6 +2514,9 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
   }
   if (field.key === 'gpuCrashDiagnostics' && val !== true) {
     extraAction = `<button type="button" class="btn sm" data-action="enable-gpu-crash-diagnostics"><span>${tx('Turn on GPU crash details')}</span></button>`
+  }
+  if (field.key === 'dlssInt8' && midVramInt8FgIsRisky()) {
+    extraAction = `<button type="button" class="btn sm" data-action="disable-dlss-int8"><span>${tx('Turn off DLSS INT8')}</span></button>`
   }
 
   if (field.key === 'dsInput' && val === 'native') {
@@ -5165,8 +5266,13 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       await invoke<void>('open_link', { name: 'amd-driver' })
       setNotice(t('Opened the AMD driver download page.'))
       break
+    case 'disable-mfg-unlocker':
+      await setLaunchOptionValue('useMfgUnlocker', false)
+      updateQuickGraphics()
+      break
     case 'disable-dlss-int8':
       await setLaunchOptionValue('dlssInt8', 'off')
+      updateQuickGraphics()
       break
     case 'ds-input-auto':
       await setLaunchOptionValue('dsInput', 'auto')

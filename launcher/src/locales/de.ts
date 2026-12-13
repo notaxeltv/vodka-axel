@@ -1169,4 +1169,6 @@ export default {
   "Running. The mixer can use Windows Pro Audio priority (less crackle).": "Läuft. Der Mixer kann die Windows-Pro-Audio-Priorität nutzen (weniger Knistern).",
   "MMCSS set to Automatic and started.": "MMCSS auf Automatisch gesetzt und gestartet.",
   "Windows MMCSS is stopped or disabled. The mixer cannot use Pro Audio priority — audio crackle is likely.": "Windows-MMCSS ist gestoppt oder deaktiviert. Der Mixer kann keine Pro-Audio-Priorität nutzen — Audio-Knistern ist wahrscheinlich.",
+  "DLSS INT8": "DLSS INT8",
+  "Turn off built-in MFG-Unlocker": "Integrierten MFG-Unlocker ausschalten",
 } satisfies Record<string, string>
