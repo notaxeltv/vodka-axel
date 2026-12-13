@@ -1143,6 +1143,14 @@ function updateShaderDrawer(): void {
   if (cElapsed) {
     cElapsed.textContent = telemetry.startedAt ? formatDuration(Date.now() - telemetry.startedAt) : '00:00'
   }
+  const tipEl = el('shader-tip')
+  if (tipEl) {
+    const showTip = (hardware?.logicalCores ?? 0) >= 16
+    tipEl.hidden = !showTip
+    if (showTip) {
+      tipEl.textContent = t('High-core CPUs cap near 8 compile workers on 32 GB+ — close browsers; Full vs Balanced is under Settings → Advanced.')
+    }
+  }
 }
 
 function renderFirstRunSetup(): string {
@@ -1329,7 +1337,7 @@ function renderQuickGraphicsInner(): string {
       ${row(
         t('Console profile'),
         recommendedPreset()?.console === 'series-x'
-          ? t('~12 GB+ VRAM: Series X with DLSS Quality is the usual sweet spot.')
+          ? t('~10 GB+ VRAM: Series X with DLSS Quality is the usual sweet spot.')
           : t('Series S uses less video memory. Series X shows more detail.'),
         renderSegmentedHtml('option', 'console', config.launch.console, [
           { value: 'series-s', label: 'Series S' },
@@ -1449,6 +1457,7 @@ function renderPlay(): string {
           <div class="progress-track indeterminate" id="shader-track" role="progressbar" aria-label="${tx('Shader preparation progress')}">
             <div class="progress-fill" id="shader-fill"></div>
           </div>
+          <p class="shader-drawer-tip" id="shader-tip" hidden></p>
           <dl class="shader-counters">
             <div class="shader-counter"><dt id="shader-counter-label">${tx('Processed')}</dt><dd id="shader-c-translated">—</dd></div>
             <div class="shader-counter"><dt>${tx('Cached')}</dt><dd id="shader-c-cached">—</dd></div>
@@ -3567,13 +3576,6 @@ function applyHardwareLaunchTweaks(preset: { console: string; texture: string } 
     config.launch.console = preset.console
     launchChanged = true
   }
-  if (
-    preset &&
-    preset.texture !== 'default' &&
-    settingValue('texture_detail') !== preset.texture
-  ) {
-    saveTitleSetting('texture_detail', preset.texture, t('Texture Detail'))
-  }
   if (hardware && hardware.logicalCores >= 16 && config.launch.subrenderWorkers < 8) {
     config.launch.subrenderWorkers = 8
     launchChanged = true
@@ -3622,14 +3624,16 @@ function applyBestPreset(): void {
   const nvidia = isNvidiaGpu()
   const preset = recommendedPreset()
   const launchChanged = applyHardwareLaunchTweaks(preset)
+  if (
+    preset &&
+    preset.texture !== 'default' &&
+    settingValue('texture_detail') !== preset.texture
+  ) {
+    values.texture_detail = preset.texture
+    pendingSettingWrites.texture_detail = preset.texture
+  }
   if (launchChanged) {
-    void saveConfig(
-      preset?.console === 'series-x'
-        ? t('Series X · DLSS Quality + FG 2×')
-        : nvidia && needsMfgUnlocker(hardware) && config.launch.useMfgUnlocker
-          ? t('MFG-Unlocker: On')
-          : t('Recommended settings'),
-    ).catch(() => undefined)
+    void saveConfig().catch(() => undefined)
   }
   queueRecommendedGraphics(nvidia)
   const notice = nvidia
@@ -3709,7 +3713,7 @@ function recommendedPreset(): { console: string; texture: string } | null {
   const gb = vramGiB()
   if (gb <= 0) return null
   if (gb < 7) return { console: 'series-s', texture: '2 levels down' }
-  if (gb < 11) return { console: 'series-s', texture: 'default' }
+  if (gb < 10) return { console: 'series-s', texture: 'default' }
   return { console: 'series-x', texture: 'default' }
 }
 
@@ -3779,18 +3783,22 @@ async function applySetupFix(id: string): Promise<boolean> {
       const preset = recommendedPreset()
       const nvidia = isNvidiaGpu()
       if (preset) {
+        let textureQueued = false
         if (preset.texture !== 'default' && settingValue('texture_detail') !== preset.texture) {
-          saveTitleSetting('texture_detail', preset.texture, t('Texture Detail'))
+          values.texture_detail = preset.texture
+          pendingSettingWrites.texture_detail = preset.texture
+          textureQueued = true
         }
         if (applyHardwareLaunchTweaks(preset)) {
-          await saveConfig(
-            preset.console === 'series-x' ? t('Console: Series X') : t('Console: Series S'),
-          )
+          await saveConfig()
         }
-        if (preset.console === 'series-x' && nvidia) {
+        if (nvidia) {
           queueRecommendedGraphics(true)
-          await flushSettingWrites(t('Series X · DLSS Quality + DLSS FG 2× + Reflex'))
-        } else if (preset.texture !== 'default') {
+          const notice = preset.console === 'series-x'
+            ? t('Series X · DLSS Quality + FG 2×')
+            : t('DLSS Quality + DLSS FG 2× + Reflex')
+          await flushSettingWrites(notice)
+        } else if (textureQueued || Object.keys(pendingSettingWrites).length > 0) {
           await flushSettingWrites(t('Recommended settings'))
         }
       }

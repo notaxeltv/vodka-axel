@@ -1144,6 +1144,13 @@ html[dir="rtl"] .console-empty {
   text-overflow: ellipsis;
 }
 
+.shader-drawer-tip {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--fg-muted);
+}
+
 .shader-drawer-right {
   display: flex;
   align-items: center;

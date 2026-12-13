@@ -58,7 +58,7 @@ impl Check {
 }
 
 /// Recommended console profile and texture detail for a card with
-/// `vram_gb` GB: Series S up to 10 GB, Series X from 11 GB, textures two
+/// `vram_gb` GB: Series S below 10 GB, Series X from 10 GB, textures two
 /// levels down up to 6 GB (suggested, never forced: the Setup tab applies it
 /// on request).
 pub fn recommended_preset(vram_gb: f64) -> Option<(&'static str, &'static str)> {
@@ -66,7 +66,7 @@ pub fn recommended_preset(vram_gb: f64) -> Option<(&'static str, &'static str)> 
         None
     } else if vram_gb < 7.0 {
         Some(("series-s", "2 levels down"))
-    } else if vram_gb < 11.0 {
+    } else if vram_gb < 10.0 {
         Some(("series-s", "default"))
     } else {
         Some(("series-x", "default"))
@@ -884,12 +884,9 @@ fn check_memory(facts: &Facts, cache_dir: &Path) -> Check {
             notes.push(format!("{free:.0} GB free on the shader cache drive."));
         }
     }
-    if facts.ram_gb >= 28.0
-        && facts.ram_gb <= 40.0
-        && facts.logical_cores >= 24
-    {
+    if facts.ram_gb >= 28.0 && facts.logical_cores >= 16 {
         notes.push(format!(
-            "{logical} threads detected: shader preparation caps near 8 workers on ~32 GB — close browsers before Prepare Shaders and keep the pagefile System Managed.",
+            "{logical} threads detected: shader preparation caps near 8 workers on 32 GB+ — close browsers before Prepare Shaders and keep the pagefile System Managed.",
             logical = facts.logical_cores
         ));
     }
@@ -1096,7 +1093,8 @@ mod tests {
     fn presets_follow_vram() {
         assert_eq!(recommended_preset(5.9), Some(("series-s", "2 levels down")));
         assert_eq!(recommended_preset(8.0), Some(("series-s", "default")));
-        assert_eq!(recommended_preset(10.0), Some(("series-s", "default")));
+        assert_eq!(recommended_preset(9.0), Some(("series-s", "default")));
+        assert_eq!(recommended_preset(10.0), Some(("series-x", "default")));
         assert_eq!(recommended_preset(12.0), Some(("series-x", "default")));
         assert_eq!(recommended_preset(16.0), Some(("series-x", "default")));
         assert_eq!(recommended_preset(0.0), None);

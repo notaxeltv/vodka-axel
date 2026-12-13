@@ -16,7 +16,9 @@ export function vendor(gpu?: Hardware): 'nvidia' | 'amd' | 'intel' | 'unknown' {
 /** RTX 50 has native DLSS Multi Frame Generation; the legacy unlocker is not needed. */
 export function needsMfgUnlocker(gpu?: Hardware): boolean {
   if (vendor(gpu) !== 'nvidia') return false
-  if (/\brtx\s*50\d{2}\b/i.test(gpu?.gpu ?? '')) return false
+  const name = gpu?.gpu ?? ''
+  if (/\brtx\s*50(?:\d{2})?\b/i.test(name)) return false
+  if (/\bgeforce\s+rtx\s*50\b/i.test(name)) return false
   return true
 }
 

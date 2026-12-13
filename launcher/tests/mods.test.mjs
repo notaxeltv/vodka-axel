@@ -77,6 +77,8 @@ test('only recommend packages needed by the selected GPU and features', () => {
     ['agility', 'sdl', 'dlss', 'streamline', 'mfg'],
   )
   assert.equal(needsMfgUnlocker({ vendorId: 0x10de, gpu: 'NVIDIA GeForce RTX 5070 Ti' }), false)
+  assert.equal(needsMfgUnlocker({ vendorId: 0x10de, gpu: 'NVIDIA GeForce RTX 50 Laptop GPU' }), false)
+  assert.equal(needsMfgUnlocker({ vendorId: 0x10de, gpu: 'GeForce RTX 50' }), false)
   assert.equal(needsMfgUnlocker({ vendorId: 0x10de, gpu: 'GeForce RTX 5090' }), false)
   assert.equal(needsMfgUnlocker({ vendorId: 0x10de, gpu: 'GeForce RTX 4090' }), true)
   assert.equal(needsMfgUnlocker({ vendorId: 0x10de, gpu: 'GeForce GTX 1080' }), true)
