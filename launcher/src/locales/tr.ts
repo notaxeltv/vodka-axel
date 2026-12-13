@@ -1033,6 +1033,8 @@ export default {
   "Windows pagefile": "Windows disk belleği dosyası",
   "Windows ran out of virtual memory (os error 1455). Commit limit was exhausted. {0}": "Windows'un sanal belleği tükendi (os error 1455). Ayrılabilir bellek sınırına ulaşıldı. {0}",
   "Windows ran out of virtual memory (os error 1455). {0} Click below to set your pagefile to System Managed, then restart Windows.": "Windows'un sanal belleği tükendi (os error 1455). {0} Disk belleği dosyasını sistem yönetimine bırakmak için aşağıya tıklayın, ardından Windows'u yeniden başlatın.",
+  "{0} Pipeline compile needs a large System Managed pagefile — set it below, close browsers, then try Play again.": "{0} Pipeline derlemesi büyük, sistem yönetimli bir disk belleği dosyası ister — aşağıdan ayarlayın, tarayıcıları kapatın, sonra Play’e yeniden basın.",
+  "{0} Commit limit was exhausted during pipeline compile. {1}": "{0} Pipeline derlemesi sırasında commit limiti tükendi. {1}",
   "Windows refused the GPU preference.": "Windows GPU tercihini kabul etmedi.",
   "World & Performance": "Oyun dünyası ve performans",
   "World, Vehicles & Peds": "Dünya, araçlar ve yayalar",

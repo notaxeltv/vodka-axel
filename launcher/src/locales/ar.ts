@@ -1033,6 +1033,8 @@ export default {
   "Windows pagefile": "ملف ترحيل الصفحات في Windows",
   "Windows ran out of virtual memory (os error 1455). Commit limit was exhausted. {0}": "نفدت الذاكرة الظاهرية في Windows ‏(os error 1455). تم بلوغ حد الذاكرة المحجوزة. {0}",
   "Windows ran out of virtual memory (os error 1455). {0} Click below to set your pagefile to System Managed, then restart Windows.": "نفدت الذاكرة الظاهرية في Windows ‏(os error 1455). {0} انقر أدناه لإسناد إدارة ملف ترحيل الصفحات إلى النظام، ثم أعد تشغيل Windows.",
+  "{0} Pipeline compile needs a large System Managed pagefile — set it below, close browsers, then try Play again.": "{0} يحتاج تجميع المسارات إلى ملف ترحيل كبير يديره النظام — اضبطه أدناه، أغلق المتصفحات، ثم جرّب Play مجددًا.",
+  "{0} Commit limit was exhausted during pipeline compile. {1}": "{0} استُنفد حد الالتزام أثناء تجميع المسارات. {1}",
   "Windows refused the GPU preference.": "رفض Windows اختيار بطاقة الرسومات.",
   "World & Performance": "عالم اللعبة والأداء",
   "World, Vehicles & Peds": "العالم والمركبات والمشاة",

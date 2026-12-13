@@ -1266,6 +1266,8 @@ export default {
   "Windows pagefile": "Fichier de pagination Windows",
   "Windows ran out of virtual memory (os error 1455). Commit limit was exhausted. {0}": "Windows a épuisé sa mémoire virtuelle (erreur système 1455). La limite de mémoire engagée a été atteinte. {0}",
   "Windows ran out of virtual memory (os error 1455). {0} Click below to set your pagefile to System Managed, then restart Windows.": "Windows a épuisé sa mémoire virtuelle (erreur système 1455). {0} Cliquez ci-dessous pour laisser le système gérer le fichier de pagination, puis redémarrez Windows.",
+  "{0} Pipeline compile needs a large System Managed pagefile — set it below, close browsers, then try Play again.": "{0} La compilation des pipelines exige un gros fichier d’échange géré par le système — réglez-le ci-dessous, fermez les navigateurs, puis relancez Play.",
+  "{0} Commit limit was exhausted during pipeline compile. {1}": "{0} Limite de commit épuisée pendant la compilation des pipelines. {1}",
   "Windows ran out of virtual memory / pagefile (os error 1455): Your Windows commit limit was exhausted. Set Windows pagefile to System Managed in PC Setup (with 20+ GB free on your Windows drive), close heavy background apps, and restart Windows.": "Windows a manqué de mémoire virtuelle / fichier de pagination (erreur système 1455) : la limite de mémoire engagée a été atteinte. Réglez le fichier de pagination sur « Géré par le système » dans Configuration PC (avec au moins 20 Go libres sur le disque Windows), fermez les applications gourmandes en arrière-plan et redémarrez Windows.",
   "Windows refused the GPU preference.": "Windows a refusé la préférence de GPU.",
   "World & Performance": "Monde et performances",

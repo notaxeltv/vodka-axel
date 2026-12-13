@@ -1241,6 +1241,8 @@ export default {
   "Windows pagefile": "Windows 페이징 파일",
   "Windows ran out of virtual memory (os error 1455). Commit limit was exhausted. {0}": "Windows 가상 메모리가 부족합니다(오류 1455). 메모리 커밋 한도에 도달했습니다. {0}",
   "Windows ran out of virtual memory (os error 1455). {0} Click below to set your pagefile to System Managed, then restart Windows.": "Windows 가상 메모리가 부족합니다(오류 1455). {0} 아래 버튼을 눌러 페이징 파일을 시스템 관리로 설정한 뒤 Windows를 다시 시작하세요.",
+  "{0} Pipeline compile needs a large System Managed pagefile — set it below, close browsers, then try Play again.": "{0} 파이프라인 컴파일에는 시스템 관리의 큰 페이지 파일이 필요합니다 — 아래에서 설정하고 브라우저를 닫은 뒤 Play를 다시 시도하세요.",
+  "{0} Commit limit was exhausted during pipeline compile. {1}": "{0} 파이프라인 컴파일 중 커밋 한도가 소진되었습니다. {1}",
   "Windows refused the GPU preference.": "Windows가 GPU 기본 설정 변경을 거부했습니다.",
   "World & Performance": "월드 및 성능",
   "World, Vehicles & Peds": "월드, 차량 및 보행자",

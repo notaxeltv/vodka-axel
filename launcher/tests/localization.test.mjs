@@ -425,6 +425,14 @@ test('startup recovery renders localized notices and opens only the relevant des
   const av = state.refineFailureNotice({ message: avMessage, startupError: null })
   assert.equal(av.actions[0].action, 'open-images-cache')
   assert.equal(av.actions[0].primary, true)
+  await setLanguage('en', null)
+  state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
+  const llvmMessage =
+    'Play stopped because LLVM ran out of memory (0xC0000409). Close heavy apps and check the Windows pagefile.'
+  const llvm = state.refineFailureNotice({ message: llvmMessage, startupError: null })
+  assert.equal(llvm.actions[0].action, 'setup-pagefile')
+  assert.equal(llvm.actions[0].primary, true)
+  assert.match(llvm.text, /Pipeline compile needs a large System Managed pagefile/)
 })
 
 test('save import results and option changes render localized, escaped labels', async () => {

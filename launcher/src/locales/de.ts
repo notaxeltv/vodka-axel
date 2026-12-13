@@ -1033,6 +1033,8 @@ export default {
   "Windows pagefile": "Windows-Auslagerungsdatei",
   "Windows ran out of virtual memory (os error 1455). Commit limit was exhausted. {0}": "Windows hat keinen virtuellen Speicher mehr (os error 1455). Das Speicherlimit ist erreicht. {0}",
   "Windows ran out of virtual memory (os error 1455). {0} Click below to set your pagefile to System Managed, then restart Windows.": "Windows hat keinen virtuellen Speicher mehr (os error 1455). {0} Klicke unten, um die Auslagerungsdatei von Windows verwalten zu lassen. Starte dann Windows neu.",
+  "{0} Pipeline compile needs a large System Managed pagefile — set it below, close browsers, then try Play again.": "{0} Die Pipeline-Kompilierung braucht eine große Auslagerungsdatei (System Managed) — unten setzen, Browser schließen, dann Play erneut versuchen.",
+  "{0} Commit limit was exhausted during pipeline compile. {1}": "{0} Commit-Limit während der Pipeline-Kompilierung erschöpft. {1}",
   "Windows refused the GPU preference.": "Windows hat die GPU-Auswahl abgelehnt.",
   "World & Performance": "Spielwelt & Leistung",
   "World, Vehicles & Peds": "Spielwelt, Fahrzeuge & Fußgänger",

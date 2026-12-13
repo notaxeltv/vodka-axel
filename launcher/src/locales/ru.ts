@@ -1284,6 +1284,8 @@ export default {
   "Windows pagefile": "Файл подкачки Windows",
   "Windows ran out of virtual memory (os error 1455). Commit limit was exhausted. {0}": "Windows исчерпала лимит виртуальной памяти (ошибка ОС 1455). {0}",
   "Windows ran out of virtual memory (os error 1455). {0} Click below to set your pagefile to System Managed, then restart Windows.": "Windows исчерпала виртуальную память (ошибка ОС 1455). {0} Нажмите кнопку ниже, чтобы доверить размер файла подкачки Windows, затем перезагрузите систему.",
+  "{0} Pipeline compile needs a large System Managed pagefile — set it below, close browsers, then try Play again.": "{0} Компиляция пайплайнов требует большого файла подкачки под управлением системы — задайте его ниже, закройте браузеры и снова нажмите Play.",
+  "{0} Commit limit was exhausted during pipeline compile. {1}": "{0} Лимит commit исчерпан во время компиляции пайплайнов. {1}",
   "Windows refused the GPU preference.": "Windows отклонила выбор видеокарты.",
   "World & Performance": "Мир и производительность",
   "World, Vehicles & Peds": "Мир, транспорт и пешеходы",

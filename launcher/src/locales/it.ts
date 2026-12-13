@@ -1033,6 +1033,8 @@ export default {
   "Windows pagefile": "File di paging di Windows",
   "Windows ran out of virtual memory (os error 1455). Commit limit was exhausted. {0}": "Windows ha esaurito la memoria virtuale (os error 1455). È stato raggiunto il limite di memoria allocabile. {0}",
   "Windows ran out of virtual memory (os error 1455). {0} Click below to set your pagefile to System Managed, then restart Windows.": "Windows ha esaurito la memoria virtuale (os error 1455). {0} Fai clic qui sotto per affidare al sistema la gestione del file di paging, poi riavvia Windows.",
+  "{0} Pipeline compile needs a large System Managed pagefile — set it below, close browsers, then try Play again.": "{0} La compilazione delle pipeline richiede un file di paging grande gestito dal sistema — impostalo qui sotto, chiudi i browser e riprova Play.",
+  "{0} Commit limit was exhausted during pipeline compile. {1}": "{0} Limite di commit esaurito durante la compilazione delle pipeline. {1}",
   "Windows refused the GPU preference.": "Windows ha rifiutato la preferenza per la GPU.",
   "World & Performance": "Mondo di gioco e prestazioni",
   "World, Vehicles & Peds": "Mondo, veicoli e pedoni",

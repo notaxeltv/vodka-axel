@@ -1033,6 +1033,8 @@ export default {
   "Windows pagefile": "Plik stronicowania systemu Windows",
   "Windows ran out of virtual memory (os error 1455). Commit limit was exhausted. {0}": "W systemie Windows zabrakło pamięci wirtualnej (os error 1455). Osiągnięto limit pamięci zadeklarowanej. {0}",
   "Windows ran out of virtual memory (os error 1455). {0} Click below to set your pagefile to System Managed, then restart Windows.": "W systemie Windows zabrakło pamięci wirtualnej (os error 1455). {0} Kliknij poniżej, aby system zarządzał plikiem stronicowania, a następnie uruchom ponownie system Windows.",
+  "{0} Pipeline compile needs a large System Managed pagefile — set it below, close browsers, then try Play again.": "{0} Kompilacja pipeline’ów wymaga dużego pliku stronicowania zarządzanego przez system — ustaw poniżej, zamknij przeglądarki i spróbuj Play ponownie.",
+  "{0} Commit limit was exhausted during pipeline compile. {1}": "{0} Limit zatwierdzania pamięci wyczerpany podczas kompilacji pipeline’ów. {1}",
   "Windows refused the GPU preference.": "Windows odrzucił wybór karty graficznej.",
   "World & Performance": "Świat gry i wydajność",
   "World, Vehicles & Peds": "Świat, pojazdy i piesi",

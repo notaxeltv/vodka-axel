@@ -538,7 +538,11 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
   if (/unimplemented import/i.test(raw)) {
     return {
       text: raw,
-      actions: [{ label: 'Choose Folder', action: 'notice-pick-game', primary: true }, logs],
+      actions: [
+        { label: 'Choose Folder', action: 'notice-pick-game', primary: true },
+        { label: t('Open PC Setup'), action: 'notice-open-setup' },
+        logs,
+      ],
     }
   }
   if (/os error 998/i.test(raw)) {
@@ -585,10 +589,13 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
   }
   // Refine the backend's diagnosis, never a code embedded in a panic or quoted game output.
   // In particular, 0xC0000409 alone says nothing about VRAM (#216).
+  const isLlvmOom = /LLVM ran out of memory/i.test(raw)
   const isPagefileOom = /^Windows ran out of virtual memory \/ pagefile/i.test(raw)
   const gpuCode = /^GPU (?:failure|Driver Reset \/ Device Removed) \(0x(887a000[567])\)/i.exec(raw)?.[1]
   const isVramOom = /^Out of VRAM\b/i.test(raw)
-  if (/internal VODKA error|0xc0000409/i.test(raw) && !isVramOom) {
+  // Keep bare 0xC0000409 as logs-only (#216). LLVM OOM and pagefile commit
+  // failures still get pagefile CTAs below even when the exit code is 0xC0000409.
+  if (/internal VODKA error|0xc0000409/i.test(raw) && !isVramOom && !isLlvmOom && !isPagefileOom) {
     return { text: raw, actions: [logs] }
   }
   const missingFixes = setupChecks.filter(isBulkSetupFix)
@@ -600,11 +607,14 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     actions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
   }
 
-  if (isPagefileOom) {
+  if (isPagefileOom || isLlvmOom) {
     const pf = setupChecks.find(c => c.id === 'pagefile')
     if (pf?.fix) {
+      const pagefileText = isPagefileOom
+        ? t('Windows ran out of virtual memory (os error 1455). {0} Click below to set your pagefile to System Managed, then restart Windows.', backendText(pf.detail))
+        : t('{0} Pipeline compile needs a large System Managed pagefile — set it below, close browsers, then try Play again.', raw)
       return {
-        text: t('Windows ran out of virtual memory (os error 1455). {0} Click below to set your pagefile to System Managed, then restart Windows.', backendText(pf.detail)),
+        text: pagefileText,
         actions: [
           { label: 'Set Pagefile to System Managed', action: 'setup-pagefile', primary: true },
           { label: 'Open PC Setup', action: 'notice-open-setup' },
@@ -614,8 +624,11 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     }
     const space = setupChecks.find(c => c.id === 'pagefile-space')
     if (space?.fix) {
+      const spaceText = isPagefileOom
+        ? t('Windows ran out of virtual memory (os error 1455). Commit limit was exhausted. {0}', backendText(space.detail))
+        : t('{0} Commit limit was exhausted during pipeline compile. {1}', raw, backendText(space.detail))
       return {
-        text: t('Windows ran out of virtual memory (os error 1455). Commit limit was exhausted. {0}', backendText(space.detail)),
+        text: spaceText,
         actions: [
           { label: t('Open Storage settings'), action: 'setup-pagefile-space', primary: true },
           { label: t('Open PC Setup'), action: 'notice-open-setup' },
@@ -626,8 +639,11 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     const detail = pf?.status === 'warn'
       ? backendText(pf.detail)
       : t('Free up 20+ GB on your Windows drive (or add a pagefile on another SSD) and close browsers/heavy apps.')
+    const fallbackText = isPagefileOom
+      ? t('Windows ran out of virtual memory (os error 1455). Commit limit was exhausted. {0}', detail)
+      : t('{0} Commit limit was exhausted during pipeline compile. {1}', raw, detail)
     return {
-      text: t('Windows ran out of virtual memory (os error 1455). Commit limit was exhausted. {0}', detail),
+      text: fallbackText,
       actions: [
         { label: 'Open PC Setup', action: 'notice-open-setup' },
         { label: 'Open Logs Folder', action: 'open-logs' },

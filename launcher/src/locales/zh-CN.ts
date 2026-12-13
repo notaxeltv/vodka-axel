@@ -1227,6 +1227,8 @@ export default {
   "Windows pagefile": "Windows 页面文件",
   "Windows ran out of virtual memory (os error 1455). Commit limit was exhausted. {0}": "Windows 虚拟内存不足（os error 1455），已达到内存提交上限。{0}",
   "Windows ran out of virtual memory (os error 1455). {0} Click below to set your pagefile to System Managed, then restart Windows.": "Windows 虚拟内存不足（os error 1455）。{0}请点击下方按钮，让系统管理页面文件，然后重启 Windows。",
+  "{0} Pipeline compile needs a large System Managed pagefile — set it below, close browsers, then try Play again.": "{0} 管线编译需要较大的系统管理页面文件 — 请在下方设置、关闭浏览器，然后重新点击 Play。",
+  "{0} Commit limit was exhausted during pipeline compile. {1}": "{0} 管线编译期间内存提交上限已耗尽。{1}",
   "Windows refused the GPU preference.": "Windows 拒绝了 GPU 偏好设置。",
   "World & Performance": "世界与性能",
   "World, Vehicles & Peds": "世界、载具与行人",

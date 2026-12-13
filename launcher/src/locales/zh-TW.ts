@@ -1256,6 +1256,8 @@ export default {
   "Windows pagefile": "Windows 分頁檔",
   "Windows ran out of virtual memory (os error 1455). Commit limit was exhausted. {0}": "Windows 虛擬記憶體不足（os error 1455），已達記憶體認可上限。{0}",
   "Windows ran out of virtual memory (os error 1455). {0} Click below to set your pagefile to System Managed, then restart Windows.": "Windows 虛擬記憶體不足（os error 1455）。{0}請點選下方按鈕，讓系統管理分頁檔，然後重新啟動 Windows。",
+  "{0} Pipeline compile needs a large System Managed pagefile — set it below, close browsers, then try Play again.": "{0} 管線編譯需要較大的系統管理分頁檔 — 請在下方設定、關閉瀏覽器，然後再按一次 Play。",
+  "{0} Commit limit was exhausted during pipeline compile. {1}": "{0} 管線編譯期間記憶體認可上限已耗盡。{1}",
   "Windows ran out of virtual memory / pagefile (os error 1455): Commit limit was exhausted.{0}": "Windows 虛擬記憶體/頁面檔案不足（os error 1455）：提交上限已耗盡。{0}",
   "Windows ran out of virtual memory / pagefile (os error 1455): {0} Click below to set your pagefile to System Managed, then restart Windows.": "Windows 虛擬記憶體/頁面檔案不足（os error 1455）：{0} 點選下方按鈕將頁面檔案設為系統託管，然後重啟 Windows。",
   "Windows refused the GPU preference.": "Windows 拒絕了 GPU 偏好設定。",
