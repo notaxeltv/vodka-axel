@@ -535,6 +535,21 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     }
   }
 
+  const hags = setupChecks.find(c => c.id === 'hags')
+  if (
+    hags?.fix &&
+    /HAGS|Frame Generation cannot run/i.test(`${raw}\n${backendText(hags.detail)}`)
+  ) {
+    return {
+      text: raw,
+      actions: [
+        { label: t('Turn on HAGS'), action: 'setup-hags', primary: true },
+        { label: t('Open PC Setup'), action: 'notice-open-setup' },
+        logs,
+      ],
+    }
+  }
+
   if (gpuCode || isVramOom) {
     const prefix = gpuCode ? t('GPU failure (0x{0})', gpuCode.toUpperCase()) : t('Out of video memory')
 
@@ -1170,6 +1185,10 @@ function renderFirstRunSetup(): string {
       : pathStates.cacheDir.state !== 'ok'
         ? t('Cache directory: {0}', backendText(pathStates.cacheDir.detail))
         : ''
+  const setupProblems = setupChecks.filter(c => c.status === 'bad' || c.status === 'warn').length
+  const reviewPcLabel = setupProblems > 0
+    ? t('Review PC recommendations ({0})', setupProblems)
+    : t('Review PC recommendations')
 
   return `
     <section class="onboarding-card" aria-label="${tx('First-time setup')}">
@@ -1210,7 +1229,7 @@ function renderFirstRunSetup(): string {
           : ''
       }
       <button type="button" class="link-btn review-pc" id="review-pc" data-tab="Setup">
-        ${icons.setup}<span>${tx('Review PC recommendations')}</span>
+        ${icons.setup}<span>${esc(reviewPcLabel)}</span>
       </button>
     </section>`
 }
@@ -1332,6 +1351,8 @@ function presetDrift(): boolean {
     upscaler: settingValue('upscaler'),
     upscalerMode: settingValue('upscaler_mode'),
     frameGeneration: settingValue('frame_generation'),
+    prepareMode: config.launch.prepareMode,
+    lazyPipelines: config.launch.lazyPipelines,
   })
 }
 
@@ -1343,7 +1364,7 @@ function renderPresetDriftBannerOnPlay(): string {
         <span class="dot warn"></span>
         <span>
           <strong>${tx('Graphics not tuned for this PC')}</strong>
-          <span class="mfg-inline-sub">${tx('Apply Series profile, DLSS/FSR Quality, FG 2×, rendering threads and Prepare Shaders Full.')}</span>
+          <span class="mfg-inline-sub">${tx('Apply the recommended Series profile, fix mid-VRAM Native/FG 3×–4×, and set Prepare Shaders Full.')}</span>
         </span>
       </div>
       <div class="mfg-inline-actions">
@@ -2678,10 +2699,12 @@ function syncSliderInPlace(key: string): void {
 function refreshSettingsViewPreservingFocus(): void {
   if (tab === 'Play') {
     updateQuickGraphics()
+    updateFactsBar()
     return
   }
   if (tab !== 'Settings') return
   drawSettingsTabContent()
+  updateFactsBar()
 }
 
 /* ============================================================================
@@ -3852,13 +3875,15 @@ async function applySetupFix(id: string): Promise<boolean> {
         if (applyHardwareLaunchTweaks(preset)) {
           await saveConfig()
         }
+        queueRecommendedGraphics(nvidia)
         if (nvidia) {
-          queueRecommendedGraphics(true)
           const notice = preset.console === 'series-x'
             ? t('Series X · DLSS Quality + FG 2×')
             : t('DLSS Quality + DLSS FG 2× + Reflex')
           await flushSettingWrites(notice)
-        } else if (textureQueued || Object.keys(pendingSettingWrites).length > 0) {
+        } else if (Object.keys(pendingSettingWrites).length > 0) {
+          await flushSettingWrites(t('FSR Quality + FSR FG 2×'))
+        } else if (textureQueued) {
           await flushSettingWrites(t('Recommended settings'))
         }
       }
@@ -4228,6 +4253,13 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
         const ok = await applySetupFix('pagefile')
         await refreshSetup()
         setNotice(setupResults.pagefile, !ok)
+      }
+      break
+    case 'setup-hags':
+      if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
+        const ok = await applySetupFix('hags')
+        await refreshSetup()
+        setNotice(setupResults.hags, !ok)
       }
       break
     case 'setup-fix': {

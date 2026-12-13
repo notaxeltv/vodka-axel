@@ -45,9 +45,13 @@ export function presetDriftFromState(params: {
   upscaler: string
   upscalerMode: string
   frameGeneration: string
+  prepareMode?: string
+  lazyPipelines?: boolean
 }): boolean {
   if (seriesXNativeRisky(params)) return true
   if (seriesXHighFgRisky(params)) return true
+  if (params.prepareMode != null && params.prepareMode !== 'full') return true
+  if (params.lazyPipelines === true) return true
   const preset = recommendedPresetFromVram(params.vramGiB)
   if (!preset) return false
   if (params.console !== preset.console) return true

@@ -86,4 +86,7 @@ test('presetDriftFromState', () => {
     false,
   )
   assert.equal(presetDriftFromState({ ...base, vramGiB: 0 }), false)
+  assert.equal(presetDriftFromState({ ...base, prepareMode: 'fast' }), true)
+  assert.equal(presetDriftFromState({ ...base, lazyPipelines: true }), true)
+  assert.equal(presetDriftFromState({ ...base, prepareMode: 'full', lazyPipelines: false }), false)
 })

@@ -73,6 +73,14 @@ test('only recommend packages needed by the selected GPU and features', () => {
     ['agility', 'sdl', 'dlss', 'streamline'],
   )
   assert.deepEqual(
+    plan({ vendorId: 0x10de, gpu: 'NVIDIA GeForce RTX 50 Laptop GPU' }, { generation: '2x', unlocker: true }),
+    ['agility', 'sdl', 'dlss', 'streamline'],
+  )
+  assert.deepEqual(
+    plan({ vendorId: 0x10de, gpu: 'GeForce RTX 50' }, { generation: '2x', unlocker: true }),
+    ['agility', 'sdl', 'dlss', 'streamline'],
+  )
+  assert.deepEqual(
     plan({ vendorId: 0x10de, gpu: 'GeForce RTX 4090' }, { generation: '2x', unlocker: true }),
     ['agility', 'sdl', 'dlss', 'streamline', 'mfg'],
   )
