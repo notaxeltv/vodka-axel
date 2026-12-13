@@ -2232,13 +2232,17 @@ function renderNativeModsBannerOnPlay(): string {
 
 function renderDualSenseBannerOnPlay(): string {
   if (config.launch.dsInput !== 'native') return ''
+  let sub = t('Native PlayStation input pauses other pads while a DualSense is connected. Adaptive triggers need Native or Auto, USB, and Steam Input off for VODKA.')
+  if (config.launch.dsTriggers) {
+    sub += ` ${t('In-game Vibration & Haptics Strength at 0 also mutes adaptive triggers. Keep it above 0.')}`
+  }
   return `
     <div class="mfg-inline-bar is-missing">
       <div class="mfg-inline-info">
         <span class="dot warn"></span>
         <span>
           <strong>${tx('PlayStation input')}</strong>
-          <span class="mfg-inline-sub">${tx('Native PlayStation input pauses other pads while a DualSense is connected. Adaptive triggers need Native or Auto, USB, and Steam Input off for VODKA.')}</span>
+          <span class="mfg-inline-sub">${esc(sub)}</span>
         </span>
       </div>
       <div class="mfg-inline-actions">
@@ -2669,6 +2673,9 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
   }
   if (field.key === 'dlssInt8' && midVramInt8FgIsRisky()) {
     extraAction = `<button type="button" class="btn sm" data-action="disable-dlss-int8"><span>${tx('Turn off DLSS INT8')}</span></button>`
+  }
+  if (field.key === 'dsTriggers' && val === true && !dim.disabled) {
+    desc = `${t(field.description)} ${t('In-game Vibration & Haptics Strength at 0 also mutes adaptive triggers. Keep it above 0.')}`
   }
 
   if (field.key === 'dsInput' && val === 'native') {

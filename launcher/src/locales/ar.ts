@@ -1171,4 +1171,5 @@ export default {
   "Windows MMCSS is stopped or disabled. The mixer cannot use Pro Audio priority — audio crackle is likely.": "Windows MMCSS متوقف أو معطّل. لا يمكن للمازج استخدام أولوية Pro Audio — التشقق الصوتي محتمل.",
   "DLSS INT8": "DLSS INT8",
   "Turn off built-in MFG-Unlocker": "إيقاف MFG-Unlocker المدمج",
+  "In-game Vibration & Haptics Strength at 0 also mutes adaptive triggers. Keep it above 0.": "تعيين Vibration & Haptics Strength على 0 في اللعبة يكتم أيضاً الزناد التكيفي. أبقه أعلى من 0.",
 } satisfies Record<string, string>
