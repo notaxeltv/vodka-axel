@@ -1397,4 +1397,7 @@ export default {
   "Resolution: 2560×1440": "해상도: 2560×1440",
   "On ~10–12 GB cards, turn on GPU crash details before chasing Out of VRAM or 0x887A0005–7 hangs — then share launcher.log.": "~10–12 GB 카드에서는 Out of VRAM이나 0x887A0005–7 멈춤을 추적하기 전에 GPU 오류 세부 정보를 켠 뒤 launcher.log를 공유하세요.",
   "Turn off Async Compute": "Async Compute 끄기",
+  "Frame Generation with VSync Off still benefits from Allow tearing for lower input delay.": "프레임 생성 + VSync Off에서도 Allow tearing을 켜면 입력 지연이 더 줄어듭니다.",
+  "Turn on Allow tearing": "Allow tearing 켜기",
+  "Allow tearing On": "Allow tearing 켜짐",
 } satisfies Record<string, string>

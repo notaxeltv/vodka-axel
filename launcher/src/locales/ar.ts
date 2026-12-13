@@ -1184,4 +1184,7 @@ export default {
   "Resolution: 2560×1440": "الدقة: 2560×1440",
   "On ~10–12 GB cards, turn on GPU crash details before chasing Out of VRAM or 0x887A0005–7 hangs — then share launcher.log.": "على بطاقات ~10–12 غيغابايت، شغّل تفاصيل تعطل بطاقة الرسومات قبل ملاحقة نفاد ذاكرة الفيديو أو تعليقات 0x887A0005–7 — ثم شارك launcher.log.",
   "Turn off Async Compute": "إيقاف Async Compute",
+  "Frame Generation with VSync Off still benefits from Allow tearing for lower input delay.": "مع Frame Generation وإيقاف VSync، ما زال Allow tearing يقلّل زمن استجابة الإدخال.",
+  "Turn on Allow tearing": "تشغيل Allow tearing",
+  "Allow tearing On": "Allow tearing مفعّل",
 } satisfies Record<string, string>

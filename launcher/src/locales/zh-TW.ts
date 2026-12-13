@@ -1425,4 +1425,7 @@ export default {
   "Resolution: 2560×1440": "解析度：2560×1440",
   "On ~10–12 GB cards, turn on GPU crash details before chasing Out of VRAM or 0x887A0005–7 hangs — then share launcher.log.": "在約 10–12 GB 顯示卡上，排查記憶體不足或 0x887A0005–7 卡住前先開啟 GPU 當機詳情，然後分享 launcher.log。",
   "Turn off Async Compute": "關閉 Async Compute",
+  "Frame Generation with VSync Off still benefits from Allow tearing for lower input delay.": "在開啟幀生成且關閉垂直同步時，允許畫面撕裂仍可進一步降低輸入延遲。",
+  "Turn on Allow tearing": "開啟允許畫面撕裂",
+  "Allow tearing On": "已開啟允許畫面撕裂",
 } satisfies Record<string, string>

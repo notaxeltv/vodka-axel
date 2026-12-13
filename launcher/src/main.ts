@@ -2312,6 +2312,32 @@ function renderVsyncFgBannerOnPlay(): string {
     </div>`
 }
 
+function fgWithoutAllowTearing(): boolean {
+  const fg = settingValue('frame_generation')
+  if (fg === 'default' || fg === 'off') return false
+  if (config.launch.vsync) return false
+  return !config.launch.allowTearing
+}
+
+function renderAllowTearingBannerOnPlay(): string {
+  if (!fgWithoutAllowTearing()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Allow tearing')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'Frame Generation with VSync Off still benefits from Allow tearing for lower input delay.',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="enable-allow-tearing">${tx('Turn on Allow tearing')}</button>
+      </div>
+    </div>`
+}
+
 function renderHdrBannerOnPlay(): string {
   if (settingValue('hdr') !== 'on') return ''
   return `
@@ -2560,6 +2586,7 @@ function renderQuickGraphicsInner(): string {
     ${renderFamilyDriftBannerOnPlay()}
     ${renderReflexBannerOnPlay()}
     ${renderVsyncFgBannerOnPlay()}
+    ${renderAllowTearingBannerOnPlay()}
     ${renderHdrBannerOnPlay()}
     ${renderNativeModsBannerOnPlay()}
     ${renderDualSenseBannerOnPlay()}
@@ -2806,6 +2833,9 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
   }
   if (field.key === 'vsync' && fgWithVsyncIsRisky()) {
     extraAction = `<button type="button" class="btn sm" data-action="disable-vsync"><span>${tx('Turn off VSync')}</span></button>`
+  }
+  if (field.key === 'allowTearing' && fgWithoutAllowTearing()) {
+    extraAction = `<button type="button" class="btn sm" data-action="enable-allow-tearing"><span>${tx('Turn on Allow tearing')}</span></button>`
   }
   if (field.key === 'subrenderWorkers' && highCoreSubrenderIsLow()) {
     extraAction = `<button type="button" class="btn sm" data-action="set-subrender-8"><span>${tx('Set Rendering threads to 8')}</span></button>`
@@ -5554,6 +5584,12 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       break
     case 'disable-async-compute':
       await setLaunchOptionValue('asyncCompute', false)
+      updateQuickGraphics()
+      break
+    case 'enable-allow-tearing':
+      config.launch.allowTearing = true
+      await saveConfig(t('Allow tearing On')).catch(() => undefined)
+      refreshSettingsViewPreservingFocus()
       updateQuickGraphics()
       break
     case 'ultrawide-resolution-default':
