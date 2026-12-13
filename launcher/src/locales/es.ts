@@ -1183,4 +1183,5 @@ export default {
   "Set Resolution to 1440p": "Poner Resolución en 1440p",
   "Resolution: 2560×1440": "Resolución: 2560×1440",
   "On ~10–12 GB cards, turn on GPU crash details before chasing Out of VRAM or 0x887A0005–7 hangs — then share launcher.log.": "En tarjetas de ~10–12 GB, activa los detalles de fallos de GPU antes de perseguir Out of VRAM o cuelgues 0x887A0005–7; luego comparte launcher.log.",
+  "Turn off Async Compute": "Desactivar Async Compute",
 } satisfies Record<string, string>

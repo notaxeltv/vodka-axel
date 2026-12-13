@@ -1382,4 +1382,5 @@ export default {
   "Set Resolution to 1440p": "将分辨率设为 1440p",
   "Resolution: 2560×1440": "分辨率：2560×1440",
   "On ~10–12 GB cards, turn on GPU crash details before chasing Out of VRAM or 0x887A0005–7 hangs — then share launcher.log.": "在约 10–12 GB 显卡上，排查显存不足或 0x887A0005–7 卡死前先开启 GPU 崩溃详情，然后分享 launcher.log。",
+  "Turn off Async Compute": "关闭 Async Compute",
 } satisfies Record<string, string>

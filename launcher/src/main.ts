@@ -826,6 +826,9 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (!config.launch.gpuCrashDiagnostics) {
       vramActions.push({ label: t('Turn on GPU crash details'), action: 'enable-gpu-crash-diagnostics' })
     }
+    if (config.launch.asyncCompute) {
+      vramActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
+    }
     vramActions.push({ label: t('Open Logs Folder'), action: 'open-logs' })
     return {
       text: t('{0}. {1} If this continues, share your logs.', prefix, nextStep),
@@ -5547,6 +5550,10 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       if (!config.launch.allowTearing) config.launch.allowTearing = true
       await saveConfig(t('VSync Off')).catch(() => undefined)
       refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'disable-async-compute':
+      await setLaunchOptionValue('asyncCompute', false)
       updateQuickGraphics()
       break
     case 'ultrawide-resolution-default':
