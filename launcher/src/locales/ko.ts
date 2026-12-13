@@ -878,6 +878,8 @@ export default {
   "Reloaded bindings.ini from disk.": "디스크에서 bindings.ini를 다시 불러왔습니다.",
   "Reloaded settings.ini from disk.": "디스크에서 settings.ini를 다시 불러왔습니다.",
   "Remove foreign shaders": "외부 셰이더 제거",
+  "shader-replace folder": "shader-replace 폴더",
+  "Foreign shader packs (Victory / LarpCity) cause missing pipelines and a black 3D world. Remove them, then run Prepare Shaders once.": "외부 셰이더 팩(Victory / LarpCity)은 파이프라인 누락과 검은 3D 월드를 유발합니다. 제거한 뒤 Prepare Shaders를 한 번 실행하세요.",
   "Remove {0} from {1}": "{1}에서 {0} 제거",
   "Removed {0} foreign file(s) from shader-replace. Run Prepare Shaders once if needed.": "shader-replace 폴더에서 외부 파일 {0}개를 제거했습니다. 필요하면 ‘셰이더 준비’를 한 번 실행하세요.",
   "Render at a lower internal resolution and reconstruct cleanly with DLSS or FSR.": "내부 해상도를 낮춰 렌더링한 뒤 DLSS 또는 FSR로 선명하게 재구성합니다.",

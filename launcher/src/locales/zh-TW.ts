@@ -891,6 +891,8 @@ export default {
   "Reloaded bindings.ini from disk.": "已從磁碟重新載入 bindings.ini。",
   "Reloaded settings.ini from disk.": "已從磁碟重新載入 settings.ini。",
   "Remove foreign shaders": "移除外來著色器",
+  "shader-replace folder": "shader-replace 資料夾",
+  "Foreign shader packs (Victory / LarpCity) cause missing pipelines and a black 3D world. Remove them, then run Prepare Shaders once.": "外來著色器套件（Victory / LarpCity）會造成管線缺失與黑色 3D 世界。請先移除，再執行一次 Prepare Shaders。",
   "Remove {0} from {1}": "從「{1}」中移除 {0}",
   "Removed {0} foreign file(s) from shader-replace. Run Prepare Shaders once if needed.": "已從 shader-replace 移除 {0} 個外來檔案。如有需要，請執行一次「預先編譯著色器」。",
   "Render at a lower internal resolution and reconstruct cleanly with DLSS or FSR.": "以較低的內部解析度渲染，再用 DLSS 或 FSR 重建畫面。",

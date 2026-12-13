@@ -1607,6 +1607,24 @@ function renderNvidiaDriverBannerOnPlay(): string {
     </div>`
 }
 
+function renderForeignShadersBannerOnPlay(): string {
+  const check = setupChecks.find(c => c.id === 'shaders')
+  if (!check?.fix || (check.status !== 'warn' && check.status !== 'bad')) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('shader-replace folder')}</strong>
+          <span class="mfg-inline-sub">${esc(backendText(check.detail) || t('Foreign shader packs (Victory / LarpCity) cause missing pipelines and a black 3D world. Remove them, then run Prepare Shaders once.'))}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="setup-shaders">${tx('Remove foreign shaders')}</button>
+      </div>
+    </div>`
+}
+
 function renderGpuPreferenceBannerOnPlay(): string {
   const check = setupChecks.find(c => c.id === 'gpupref')
   if (check?.status !== 'warn' || !check.fix) return ''
@@ -1786,6 +1804,7 @@ function renderQuickGraphicsInner(): string {
       )}
     </div>
     ${renderXessBannerOnPlay()}
+    ${renderForeignShadersBannerOnPlay()}
     ${renderHagsBannerOnPlay()}
     ${renderNvidiaDriverBannerOnPlay()}
     ${renderNvprofileBannerOnPlay()}
@@ -4834,6 +4853,14 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
         const ok = await applySetupFix('driver')
         await refreshSetup()
         setNotice(ok ? t('Opened the NVIDIA driver download page.') : setupResults.driver, !ok)
+      }
+      break
+    case 'setup-shaders':
+      if (setupChecks.some(c => c.id === 'shaders' && c.fix)) {
+        const ok = await applySetupFix('shaders')
+        await refreshSetup()
+        setNotice(setupResults.shaders, !ok)
+        updateQuickGraphics()
       }
       break
     case 'setup-nvprofile':

@@ -746,6 +746,8 @@ export default {
   "Reloaded bindings.ini from disk.": "File bindings.ini ricaricato dal disco.",
   "Reloaded settings.ini from disk.": "File settings.ini ricaricato dal disco.",
   "Remove foreign shaders": "Rimuovi shader esterni",
+  "shader-replace folder": "Cartella shader-replace",
+  "Foreign shader packs (Victory / LarpCity) cause missing pipelines and a black 3D world. Remove them, then run Prepare Shaders once.": "I pacchetti shader esterni (Victory / LarpCity) causano pipeline mancanti e un mondo 3D nero. Rimuovili, poi esegui Prepare Shaders una volta.",
   "Remove {0} from {1}": "Rimuovi {0} da {1}",
   "Removed {0} foreign file(s) from shader-replace. Run Prepare Shaders once if needed.": "File esterni rimossi da shader-replace: {0}. Se necessario, esegui una volta Prepara shader.",
   "Render scale (title's)": "Scala di rendering del gioco",

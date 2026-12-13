@@ -903,6 +903,8 @@ export default {
   "Reloaded bindings.ini from disk.": "Файл bindings.ini загружен заново.",
   "Reloaded settings.ini from disk.": "Файл settings.ini загружен заново.",
   "Remove foreign shaders": "Удалить сторонние шейдеры",
+  "shader-replace folder": "Папка shader-replace",
+  "Foreign shader packs (Victory / LarpCity) cause missing pipelines and a black 3D world. Remove them, then run Prepare Shaders once.": "Сторонние пакеты шейдеров (Victory / LarpCity) дают отсутствующие пайплайны и чёрный 3D-мир. Удалите их, затем один раз запустите Prepare Shaders.",
   "Remove {0} from {1}": "Удалить «{0}» из «{1}»",
   "Removed {0} foreign file(s) from shader-replace. Run Prepare Shaders once if needed.": "Удалено сторонних файлов из shader-replace: {0}. При необходимости один раз запустите подготовку шейдеров.",
   "Render at a lower internal resolution and reconstruct cleanly with DLSS or FSR.": "Рендерит в меньшем разрешении и восстанавливает изображение с помощью DLSS или FSR.",
