@@ -3779,14 +3779,12 @@ async function applySetupFix(id: string): Promise<boolean> {
       const preset = recommendedPreset()
       const nvidia = isNvidiaGpu()
       if (preset) {
-        const launchChanged = applyHardwareLaunchTweaks(preset)
-        if (launchChanged) {
+        if (preset.texture !== 'default' && settingValue('texture_detail') !== preset.texture) {
+          saveTitleSetting('texture_detail', preset.texture, t('Texture Detail'))
+        }
+        if (applyHardwareLaunchTweaks(preset)) {
           await saveConfig(
-            preset.console === 'series-x'
-              ? t('Series X · DLSS Quality + FG 2×')
-              : nvidia && needsMfgUnlocker(hardware) && config.launch.useMfgUnlocker
-                ? t('MFG-Unlocker: On')
-                : t(preset.console === 'series-x' ? 'Console: Series X' : 'Console: Series S'),
+            preset.console === 'series-x' ? t('Console: Series X') : t('Console: Series S'),
           )
         }
         if (preset.console === 'series-x' && nvidia) {
