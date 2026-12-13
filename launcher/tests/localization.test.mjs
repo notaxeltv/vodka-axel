@@ -320,6 +320,7 @@ test('startup recovery renders localized notices and opens only the relevant des
     setupChecks: [{ fix: true }], isBulkSetupFix: () => true,
     isMidVramDesktop: () => false, vramGiB: () => 12,
     seriesXHighFgIsRisky: () => false, midVramInt8FgIsRisky: () => false,
+    midVramSeriesX4kIsRisky: () => false,
     seriesXNativeIsRisky: () => false, familyDriftIsActive: () => false,
     fgWithVsyncIsRisky: () => false, ultrawideResolutionIsRisky: () => false,
     ultrawideFgIsRisky: () => false,
@@ -878,6 +879,7 @@ test('startup recovery renders localized notices and opens only the relevant des
   state.config.launch.asyncCompute = true
   state.seriesXHighFgIsRisky = () => true
   state.midVramInt8FgIsRisky = () => true
+  state.midVramSeriesX4kIsRisky = () => true
   state.fgWithVsyncIsRisky = () => true
   state.settingValue = key => {
     if (key === 'frame_generation') return '4x'
@@ -900,9 +902,18 @@ test('startup recovery renders localized notices and opens only the relevant des
     nvidiaFgMidVram.actions.findIndex(a => a.action === 'setup-hags') <
       nvidiaFgMidVram.actions.findIndex(a => a.action === 'switch-series-s'),
   )
+  assert.ok(nvidiaFgMidVram.actions.some(a => a.action === 'set-resolution-1440'))
+  assert.ok(
+    nvidiaFgMidVram.actions.findIndex(a => a.action === 'switch-series-s') <
+      nvidiaFgMidVram.actions.findIndex(a => a.action === 'set-resolution-1440'),
+  )
   assert.ok(nvidiaFgMidVram.actions.some(a => a.action === 'disable-mfg-unlocker'))
   assert.ok(nvidiaFgMidVram.actions.some(a => a.action === 'apply-best-preset'))
   assert.equal(nvidiaFgMidVram.actions.find(a => a.action === 'apply-best-preset')?.label, 'Switch to FG 2×')
+  assert.ok(
+    nvidiaFgMidVram.actions.findIndex(a => a.action === 'set-resolution-1440') <
+      nvidiaFgMidVram.actions.findIndex(a => a.action === 'disable-mfg-unlocker'),
+  )
   assert.ok(
     nvidiaFgMidVram.actions.findIndex(a => a.action === 'disable-mfg-unlocker') <
       nvidiaFgMidVram.actions.findIndex(a => a.action === 'apply-best-preset'),
@@ -929,6 +940,7 @@ test('startup recovery renders localized notices and opens only the relevant des
   )
   state.seriesXHighFgIsRisky = () => false
   state.midVramInt8FgIsRisky = () => false
+  state.midVramSeriesX4kIsRisky = () => false
   state.fgWithVsyncIsRisky = () => false
   state.config.launch.asyncCompute = false
   state.config.launch.useMfgUnlocker = true
@@ -967,10 +979,18 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.ok(!heapNoMfg.actions.some(a => a.action === 'disable-mfg-unlocker'))
   state.config.launch.useMfgUnlocker = true
   state.config.launch.asyncCompute = true
+  state.config.launch.gpuCrashDiagnostics = false
   state.fgWithVsyncIsRisky = () => true
   state.midVramInt8FgIsRisky = () => true
+  state.midVramSeriesX4kIsRisky = () => true
+  state.seriesXHighFgIsRisky = () => true
+  state.settingValue = key => {
+    if (key === 'ray_reconstruction') return 'on'
+    return 'off'
+  }
   state.setupChecks = [
     { id: 'pagefile', fix: true, detail: 'Pagefile is custom.' },
+    { id: 'nvprofile', fix: true, title: 'NVIDIA profile' },
     { id: 'hags', fix: true, title: 'HAGS' },
     { id: 'driver', fix: true, title: 'Driver' },
     { id: 'overlays', status: 'warn', detail: 'Discord overlay is running.' },
@@ -981,25 +1001,55 @@ test('startup recovery renders localized notices and opens only the relevant des
   })
   assert.equal(heapOverlays.actions[0].action, 'switch-series-s')
   assert.equal(heapOverlays.actions[0].primary, true)
+  assert.ok(heapOverlays.actions.some(a => a.action === 'set-resolution-1440'))
+  assert.ok(heapOverlays.actions.some(a => a.action === 'apply-best-preset'))
+  assert.equal(heapOverlays.actions.find(a => a.action === 'apply-best-preset')?.label, 'Switch to FG 2×')
   assert.ok(heapOverlays.actions.some(a => a.action === 'disable-frame-generation'))
   assert.ok(heapOverlays.actions.some(a => a.action === 'disable-vsync'))
   assert.ok(heapOverlays.actions.some(a => a.action === 'disable-dlss-int8'))
+  assert.ok(heapOverlays.actions.some(a => a.action === 'disable-ray-reconstruction'))
   assert.ok(heapOverlays.actions.some(a => a.action === 'disable-async-compute'))
   assert.ok(heapOverlays.actions.some(a => a.action === 'setup-pagefile'))
+  assert.ok(heapOverlays.actions.some(a => a.action === 'enable-gpu-crash-diagnostics'))
+  assert.ok(heapOverlays.actions.some(a => a.action === 'setup-nvprofile'))
   assert.ok(heapOverlays.actions.some(a => a.action === 'setup-hags'))
   assert.ok(heapOverlays.actions.some(a => a.action === 'setup-driver'))
   assert.ok(heapOverlays.actions.some(a => a.action === 'open-logs'))
   assert.ok(heapOverlays.actions.some(a => a.action === 'notice-open-setup'))
+  assert.ok(
+    heapOverlays.actions.findIndex(a => a.action === 'switch-series-s') <
+      heapOverlays.actions.findIndex(a => a.action === 'set-resolution-1440'),
+  )
+  assert.ok(
+    heapOverlays.actions.findIndex(a => a.action === 'set-resolution-1440') <
+      heapOverlays.actions.findIndex(a => a.action === 'apply-best-preset'),
+  )
+  assert.ok(
+    heapOverlays.actions.findIndex(a => a.action === 'apply-best-preset') <
+      heapOverlays.actions.findIndex(a => a.action === 'disable-frame-generation'),
+  )
   assert.ok(
     heapOverlays.actions.findIndex(a => a.action === 'disable-vsync') <
       heapOverlays.actions.findIndex(a => a.action === 'disable-dlss-int8'),
   )
   assert.ok(
     heapOverlays.actions.findIndex(a => a.action === 'disable-dlss-int8') <
+      heapOverlays.actions.findIndex(a => a.action === 'disable-ray-reconstruction'),
+  )
+  assert.ok(
+    heapOverlays.actions.findIndex(a => a.action === 'disable-ray-reconstruction') <
       heapOverlays.actions.findIndex(a => a.action === 'disable-async-compute'),
   )
   assert.ok(
     heapOverlays.actions.findIndex(a => a.action === 'setup-pagefile') <
+      heapOverlays.actions.findIndex(a => a.action === 'enable-gpu-crash-diagnostics'),
+  )
+  assert.ok(
+    heapOverlays.actions.findIndex(a => a.action === 'enable-gpu-crash-diagnostics') <
+      heapOverlays.actions.findIndex(a => a.action === 'setup-nvprofile'),
+  )
+  assert.ok(
+    heapOverlays.actions.findIndex(a => a.action === 'setup-nvprofile') <
       heapOverlays.actions.findIndex(a => a.action === 'setup-hags'),
   )
   assert.ok(
@@ -1010,32 +1060,106 @@ test('startup recovery renders localized notices and opens only the relevant des
     heapOverlays.actions.findIndex(a => a.action === 'setup-driver') <
       heapOverlays.actions.findIndex(a => a.action === 'notice-open-setup'),
   )
+  state.seriesXHighFgIsRisky = () => false
+  state.seriesXNativeIsRisky = () => true
+  const heapNative = state.refineFailureNotice({
+    message: 'Heap corruption (0xC0000374): overlays or Frame Generation can corrupt the process heap.',
+    startupError: null,
+  })
+  assert.equal(heapNative.actions.find(a => a.action === 'apply-best-preset')?.label, 'Switch to DLSS Quality')
+  state.seriesXNativeIsRisky = () => false
+  state.familyDriftIsActive = () => true
+  const heapFamily = state.refineFailureNotice({
+    message: 'Heap corruption (0xC0000374): overlays or Frame Generation can corrupt the process heap.',
+    startupError: null,
+  })
+  assert.equal(heapFamily.actions.find(a => a.action === 'apply-best-preset')?.label, 'Apply RTX preset')
+  state.familyDriftIsActive = () => false
   state.fgWithVsyncIsRisky = () => false
   state.midVramInt8FgIsRisky = () => false
+  state.midVramSeriesX4kIsRisky = () => false
   state.config.launch.asyncCompute = false
   state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
   state.config.paths.gameDir = 'F:/Game'
   state.config.launch.console = 'series-x'
   state.config.launch.asyncCompute = true
+  state.config.launch.gpuCrashDiagnostics = false
+  state.config.launch.useMfgUnlocker = true
+  state.midVramSeriesX4kIsRisky = () => true
+  state.seriesXHighFgIsRisky = () => true
+  state.midVramInt8FgIsRisky = () => true
+  state.fgWithVsyncIsRisky = () => true
+  state.settingValue = key => {
+    if (key === 'ray_reconstruction') return 'on'
+    return 'off'
+  }
+  state.setupChecks = [
+    { id: 'pagefile', fix: true, detail: 'Pagefile is custom.' },
+    { id: 'nvprofile', fix: true, title: 'NVIDIA profile' },
+    { id: 'hags', fix: true, title: 'HAGS' },
+    { id: 'driver', fix: true, title: 'Driver' },
+    { id: 'overlays', status: 'warn', detail: 'Discord overlay is running.' },
+  ]
   const gameCodePagefile = state.refineFailureNotice({
     message: 'Crash (0xC0000005 inside game code): restore unmodified .rpf files.',
     startupError: null,
   })
   assert.equal(gameCodePagefile.actions[0].action, 'switch-series-s')
   assert.equal(gameCodePagefile.actions[0].primary, true)
+  assert.ok(gameCodePagefile.actions.some(a => a.action === 'set-resolution-1440'))
+  assert.ok(gameCodePagefile.actions.some(a => a.action === 'apply-best-preset'))
+  assert.equal(gameCodePagefile.actions.find(a => a.action === 'apply-best-preset')?.label, 'Switch to FG 2×')
   assert.ok(gameCodePagefile.actions.some(a => a.action === 'disable-frame-generation'))
+  assert.ok(gameCodePagefile.actions.some(a => a.action === 'disable-mfg-unlocker'))
+  assert.ok(gameCodePagefile.actions.some(a => a.action === 'disable-dlss-int8'))
   assert.ok(gameCodePagefile.actions.some(a => a.action === 'disable-native-mods'))
+  assert.ok(gameCodePagefile.actions.some(a => a.action === 'disable-vsync'))
+  assert.ok(gameCodePagefile.actions.some(a => a.action === 'disable-ray-reconstruction'))
   assert.ok(gameCodePagefile.actions.some(a => a.action === 'disable-async-compute'))
   assert.ok(gameCodePagefile.actions.some(a => a.action === 'setup-pagefile'))
+  assert.ok(gameCodePagefile.actions.some(a => a.action === 'enable-gpu-crash-diagnostics'))
+  assert.ok(gameCodePagefile.actions.some(a => a.action === 'setup-nvprofile'))
   assert.ok(gameCodePagefile.actions.some(a => a.action === 'notice-open-game'))
   assert.ok(gameCodePagefile.actions.some(a => a.action === 'notice-open-mods'))
   assert.ok(
+    gameCodePagefile.actions.findIndex(a => a.action === 'switch-series-s') <
+      gameCodePagefile.actions.findIndex(a => a.action === 'set-resolution-1440'),
+  )
+  assert.ok(
+    gameCodePagefile.actions.findIndex(a => a.action === 'set-resolution-1440') <
+      gameCodePagefile.actions.findIndex(a => a.action === 'apply-best-preset'),
+  )
+  assert.ok(
+    gameCodePagefile.actions.findIndex(a => a.action === 'disable-frame-generation') <
+      gameCodePagefile.actions.findIndex(a => a.action === 'disable-mfg-unlocker'),
+  )
+  assert.ok(
+    gameCodePagefile.actions.findIndex(a => a.action === 'disable-mfg-unlocker') <
+      gameCodePagefile.actions.findIndex(a => a.action === 'disable-dlss-int8'),
+  )
+  assert.ok(
     gameCodePagefile.actions.findIndex(a => a.action === 'disable-native-mods') <
+      gameCodePagefile.actions.findIndex(a => a.action === 'disable-vsync'),
+  )
+  assert.ok(
+    gameCodePagefile.actions.findIndex(a => a.action === 'disable-vsync') <
+      gameCodePagefile.actions.findIndex(a => a.action === 'disable-ray-reconstruction'),
+  )
+  assert.ok(
+    gameCodePagefile.actions.findIndex(a => a.action === 'disable-ray-reconstruction') <
       gameCodePagefile.actions.findIndex(a => a.action === 'disable-async-compute'),
   )
   assert.ok(
     gameCodePagefile.actions.findIndex(a => a.action === 'disable-async-compute') <
       gameCodePagefile.actions.findIndex(a => a.action === 'setup-pagefile'),
+  )
+  assert.ok(
+    gameCodePagefile.actions.findIndex(a => a.action === 'setup-pagefile') <
+      gameCodePagefile.actions.findIndex(a => a.action === 'enable-gpu-crash-diagnostics'),
+  )
+  assert.ok(
+    gameCodePagefile.actions.findIndex(a => a.action === 'enable-gpu-crash-diagnostics') <
+      gameCodePagefile.actions.findIndex(a => a.action === 'setup-nvprofile'),
   )
   assert.ok(
     gameCodePagefile.actions.findIndex(a => a.action === 'setup-pagefile') <
@@ -1045,12 +1169,6 @@ test('startup recovery renders localized notices and opens only the relevant des
     gameCodePagefile.actions.findIndex(a => a.action === 'notice-open-game') <
       gameCodePagefile.actions.findIndex(a => a.action === 'notice-open-mods'),
   )
-  state.setupChecks = [
-    { id: 'pagefile', fix: true, detail: 'Pagefile is custom.' },
-    { id: 'hags', fix: true, title: 'HAGS' },
-    { id: 'driver', fix: true, title: 'Driver' },
-    { id: 'overlays', status: 'warn', detail: 'Discord overlay is running.' },
-  ]
   const gameCodeOverlays = state.refineFailureNotice({
     message: 'Crash (0xC0000005 inside game code): restore unmodified .rpf files.',
     startupError: null,
@@ -1061,6 +1179,10 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.ok(gameCodeOverlays.actions.some(a => a.action === 'notice-open-setup'))
   assert.ok(
     gameCodeOverlays.actions.findIndex(a => a.action === 'setup-pagefile') <
+      gameCodeOverlays.actions.findIndex(a => a.action === 'setup-hags'),
+  )
+  assert.ok(
+    gameCodeOverlays.actions.findIndex(a => a.action === 'setup-nvprofile') <
       gameCodeOverlays.actions.findIndex(a => a.action === 'setup-hags'),
   )
   assert.ok(
@@ -1075,7 +1197,27 @@ test('startup recovery renders localized notices and opens only the relevant des
     gameCodeOverlays.actions.findIndex(a => a.action === 'notice-open-mods') <
       gameCodeOverlays.actions.findIndex(a => a.action === 'notice-open-setup'),
   )
+  state.seriesXHighFgIsRisky = () => false
+  state.seriesXNativeIsRisky = () => true
+  const gameCodeNative = state.refineFailureNotice({
+    message: 'Crash (0xC0000005 inside game code): restore unmodified .rpf files.',
+    startupError: null,
+  })
+  assert.equal(gameCodeNative.actions.find(a => a.action === 'apply-best-preset')?.label, 'Switch to DLSS Quality')
+  state.seriesXNativeIsRisky = () => false
+  state.familyDriftIsActive = () => true
+  const gameCodeFamily = state.refineFailureNotice({
+    message: 'Crash (0xC0000005 inside game code): restore unmodified .rpf files.',
+    startupError: null,
+  })
+  assert.equal(gameCodeFamily.actions.find(a => a.action === 'apply-best-preset')?.label, 'Apply RTX preset')
+  state.familyDriftIsActive = () => false
+  state.midVramSeriesX4kIsRisky = () => false
+  state.midVramInt8FgIsRisky = () => false
+  state.fgWithVsyncIsRisky = () => false
   state.config.launch.asyncCompute = false
+  state.config.launch.useMfgUnlocker = false
+  state.settingValue = () => 'off'
   state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
   state.config.paths.gameDir = ''
   const gameCodePick = state.refineFailureNotice({
@@ -1116,6 +1258,7 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.equal(mmcssUnchecked.actions[0].primary, true)
   state.setupChecks = []
   state.config.launch.console = 'series-x'
+  state.config.launch.gpuCrashDiagnostics = false
   state.settingValue = () => 'off'
   state.gpuKind = () => 'nvidia'
   const vramOom = state.refineFailureNotice({ message: 'Out of VRAM (0xC0000409)', startupError: null })
@@ -1286,9 +1429,20 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.ok(accessViolationInt8Msg.actions.some(a => a.action === 'setup-pagefile'))
   state.config.launch.console = 'series-x'
   state.config.launch.asyncCompute = true
+  state.config.launch.gpuCrashDiagnostics = false
+  state.config.launch.useMfgUnlocker = true
   state.fgWithVsyncIsRisky = () => true
+  state.midVramSeriesX4kIsRisky = () => true
+  state.seriesXHighFgIsRisky = () => true
+  state.midVramInt8FgIsRisky = () => true
+  state.config.launch.dlssInt8 = 'off'
+  state.settingValue = key => {
+    if (key === 'ray_reconstruction') return 'on'
+    return 'off'
+  }
   state.setupChecks = [
     { id: 'pagefile', fix: true, detail: 'Pagefile is custom.' },
+    { id: 'nvprofile', fix: true, title: 'NVIDIA profile' },
     { id: 'hags', fix: true, title: 'HAGS' },
     { id: 'driver', fix: true, title: 'Driver' },
     { id: 'overlays', status: 'warn', detail: 'Discord overlay is running.' },
@@ -1299,16 +1453,39 @@ test('startup recovery renders localized notices and opens only the relevant des
   })
   assert.equal(accessViolationOverlays.actions[0].action, 'switch-series-s')
   assert.equal(accessViolationOverlays.actions[0].primary, true)
+  assert.ok(accessViolationOverlays.actions.some(a => a.action === 'set-resolution-1440'))
+  assert.ok(accessViolationOverlays.actions.some(a => a.action === 'apply-best-preset'))
+  assert.equal(accessViolationOverlays.actions.find(a => a.action === 'apply-best-preset')?.label, 'Switch to FG 2×')
   assert.ok(accessViolationOverlays.actions.some(a => a.action === 'disable-frame-generation'))
   assert.ok(!accessViolationOverlays.actions.find(a => a.action === 'disable-frame-generation')?.primary)
+  assert.ok(accessViolationOverlays.actions.some(a => a.action === 'disable-dlss-int8'))
   assert.ok(accessViolationOverlays.actions.some(a => a.action === 'disable-vsync'))
+  assert.ok(accessViolationOverlays.actions.some(a => a.action === 'disable-ray-reconstruction'))
   assert.ok(accessViolationOverlays.actions.some(a => a.action === 'disable-async-compute'))
   assert.ok(accessViolationOverlays.actions.some(a => a.action === 'setup-pagefile'))
+  assert.ok(accessViolationOverlays.actions.some(a => a.action === 'enable-gpu-crash-diagnostics'))
+  assert.ok(accessViolationOverlays.actions.some(a => a.action === 'setup-nvprofile'))
   assert.ok(accessViolationOverlays.actions.some(a => a.action === 'setup-hags'))
   assert.ok(accessViolationOverlays.actions.some(a => a.action === 'setup-driver'))
   assert.ok(accessViolationOverlays.actions.some(a => a.action === 'notice-open-setup'))
   assert.ok(
+    accessViolationOverlays.actions.findIndex(a => a.action === 'switch-series-s') <
+      accessViolationOverlays.actions.findIndex(a => a.action === 'set-resolution-1440'),
+  )
+  assert.ok(
+    accessViolationOverlays.actions.findIndex(a => a.action === 'set-resolution-1440') <
+      accessViolationOverlays.actions.findIndex(a => a.action === 'apply-best-preset'),
+  )
+  assert.ok(
+    accessViolationOverlays.actions.findIndex(a => a.action === 'apply-best-preset') <
+      accessViolationOverlays.actions.findIndex(a => a.action === 'disable-frame-generation'),
+  )
+  assert.ok(
     accessViolationOverlays.actions.findIndex(a => a.action === 'disable-vsync') <
+      accessViolationOverlays.actions.findIndex(a => a.action === 'disable-ray-reconstruction'),
+  )
+  assert.ok(
+    accessViolationOverlays.actions.findIndex(a => a.action === 'disable-ray-reconstruction') <
       accessViolationOverlays.actions.findIndex(a => a.action === 'disable-async-compute'),
   )
   assert.ok(
@@ -1317,6 +1494,14 @@ test('startup recovery renders localized notices and opens only the relevant des
   )
   assert.ok(
     accessViolationOverlays.actions.findIndex(a => a.action === 'setup-pagefile') <
+      accessViolationOverlays.actions.findIndex(a => a.action === 'enable-gpu-crash-diagnostics'),
+  )
+  assert.ok(
+    accessViolationOverlays.actions.findIndex(a => a.action === 'enable-gpu-crash-diagnostics') <
+      accessViolationOverlays.actions.findIndex(a => a.action === 'setup-nvprofile'),
+  )
+  assert.ok(
+    accessViolationOverlays.actions.findIndex(a => a.action === 'setup-nvprofile') <
       accessViolationOverlays.actions.findIndex(a => a.action === 'setup-hags'),
   )
   assert.ok(
@@ -1327,7 +1512,24 @@ test('startup recovery renders localized notices and opens only the relevant des
     accessViolationOverlays.actions.findIndex(a => a.action === 'setup-driver') <
       accessViolationOverlays.actions.findIndex(a => a.action === 'notice-open-setup'),
   )
+  state.seriesXHighFgIsRisky = () => false
+  state.seriesXNativeIsRisky = () => true
+  const accessViolationNative = state.refineFailureNotice({
+    message: 'Crash (0xC0000005 access violation): Try Frame Generation Off.',
+    startupError: null,
+  })
+  assert.equal(accessViolationNative.actions.find(a => a.action === 'apply-best-preset')?.label, 'Switch to DLSS Quality')
+  state.seriesXNativeIsRisky = () => false
+  state.familyDriftIsActive = () => true
+  const accessViolationFamily = state.refineFailureNotice({
+    message: 'Crash (0xC0000005 access violation): Try Frame Generation Off.',
+    startupError: null,
+  })
+  assert.equal(accessViolationFamily.actions.find(a => a.action === 'apply-best-preset')?.label, 'Apply RTX preset')
+  state.familyDriftIsActive = () => false
   state.fgWithVsyncIsRisky = () => false
+  state.midVramInt8FgIsRisky = () => false
+  state.midVramSeriesX4kIsRisky = () => false
   state.config.launch.asyncCompute = false
   state.config.launch.useMfgUnlocker = false
   state.setupChecks = []
@@ -1362,9 +1564,11 @@ test('startup recovery renders localized notices and opens only the relevant des
   state.config.launch.gpuCrashDiagnostics = false
   state.config.launch.console = 'series-x'
   state.config.launch.asyncCompute = true
+  state.config.launch.useMfgUnlocker = true
   state.seriesXHighFgIsRisky = () => true
   state.fgWithVsyncIsRisky = () => true
   state.midVramInt8FgIsRisky = () => true
+  state.midVramSeriesX4kIsRisky = () => true
   state.settingValue = key => {
     if (key === 'frame_generation') return '4x'
     if (key === 'ray_reconstruction') return 'on'
@@ -1382,9 +1586,11 @@ test('startup recovery renders localized notices and opens only the relevant des
   })
   assert.equal(hangWatchdogSuite.actions[0].action, 'switch-series-s')
   assert.equal(hangWatchdogSuite.actions[0].primary, true)
+  assert.ok(hangWatchdogSuite.actions.some(a => a.action === 'set-resolution-1440'))
   assert.ok(hangWatchdogSuite.actions.some(a => a.action === 'apply-best-preset'))
   assert.equal(hangWatchdogSuite.actions.find(a => a.action === 'apply-best-preset')?.label, 'Switch to FG 2×')
   assert.ok(hangWatchdogSuite.actions.some(a => a.action === 'disable-frame-generation'))
+  assert.ok(hangWatchdogSuite.actions.some(a => a.action === 'disable-mfg-unlocker'))
   assert.ok(hangWatchdogSuite.actions.some(a => a.action === 'disable-vsync'))
   assert.ok(hangWatchdogSuite.actions.some(a => a.action === 'disable-dlss-int8'))
   assert.ok(hangWatchdogSuite.actions.some(a => a.action === 'disable-ray-reconstruction'))
@@ -1396,11 +1602,23 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.ok(hangWatchdogSuite.actions.some(a => a.action === 'setup-driver'))
   assert.ok(hangWatchdogSuite.actions.some(a => a.action === 'notice-open-setup'))
   assert.ok(
+    hangWatchdogSuite.actions.findIndex(a => a.action === 'switch-series-s') <
+      hangWatchdogSuite.actions.findIndex(a => a.action === 'set-resolution-1440'),
+  )
+  assert.ok(
+    hangWatchdogSuite.actions.findIndex(a => a.action === 'set-resolution-1440') <
+      hangWatchdogSuite.actions.findIndex(a => a.action === 'apply-best-preset'),
+  )
+  assert.ok(
     hangWatchdogSuite.actions.findIndex(a => a.action === 'apply-best-preset') <
       hangWatchdogSuite.actions.findIndex(a => a.action === 'disable-frame-generation'),
   )
   assert.ok(
     hangWatchdogSuite.actions.findIndex(a => a.action === 'disable-frame-generation') <
+      hangWatchdogSuite.actions.findIndex(a => a.action === 'disable-mfg-unlocker'),
+  )
+  assert.ok(
+    hangWatchdogSuite.actions.findIndex(a => a.action === 'disable-mfg-unlocker') <
       hangWatchdogSuite.actions.findIndex(a => a.action === 'disable-vsync'),
   )
   assert.ok(
@@ -1440,7 +1658,9 @@ test('startup recovery renders localized notices and opens only the relevant des
   state.familyDriftIsActive = () => false
   state.fgWithVsyncIsRisky = () => false
   state.midVramInt8FgIsRisky = () => false
+  state.midVramSeriesX4kIsRisky = () => false
   state.config.launch.asyncCompute = false
+  state.config.launch.useMfgUnlocker = false
   state.config.launch.console = 'series-s'
   state.settingValue = key => (key === 'frame_generation' ? '3x' : 'off')
   state.setupChecks = [{ id: 'overlays', status: 'warn', detail: 'Discord overlay is running.' }]

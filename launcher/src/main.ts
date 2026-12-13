@@ -660,6 +660,9 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (config.launch.console === 'series-x') {
       hangActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
     }
+    if (typeof midVramSeriesX4kIsRisky === 'function' && midVramSeriesX4kIsRisky()) {
+      hangActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
+    }
     if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
       hangActions.push({
         label: t('Switch to FG 2×'),
@@ -686,6 +689,9 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
         action: 'disable-frame-generation',
         primary: hangActions.length === 0,
       })
+    }
+    if (config.launch.useMfgUnlocker) {
+      hangActions.push({ label: t('Turn off built-in MFG-Unlocker'), action: 'disable-mfg-unlocker' })
     }
     if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
       hangActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
@@ -820,6 +826,9 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
         primary: nvidiaFgActions.length === 0,
       })
     }
+    if (typeof midVramSeriesX4kIsRisky === 'function' && midVramSeriesX4kIsRisky()) {
+      nvidiaFgActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
+    }
     if (config.launch.useMfgUnlocker) {
       nvidiaFgActions.push({
         label: t('Turn off built-in MFG-Unlocker'),
@@ -887,6 +896,28 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (config.launch.console === 'series-x') {
       heapActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
     }
+    if (typeof midVramSeriesX4kIsRisky === 'function' && midVramSeriesX4kIsRisky()) {
+      heapActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
+    }
+    if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
+      heapActions.push({
+        label: t('Switch to FG 2×'),
+        action: 'apply-best-preset',
+        primary: heapActions.length === 0,
+      })
+    } else if (typeof seriesXNativeIsRisky === 'function' && seriesXNativeIsRisky()) {
+      heapActions.push({
+        label: t(typeof nativeQualityCta === 'function' ? nativeQualityCta() : 'Switch to DLSS Quality'),
+        action: 'apply-best-preset',
+        primary: heapActions.length === 0,
+      })
+    } else if (typeof familyDriftIsActive === 'function' && familyDriftIsActive()) {
+      heapActions.push({
+        label: t(typeof familyDriftCta === 'function' ? familyDriftCta() : 'Apply RTX preset'),
+        action: 'apply-best-preset',
+        primary: heapActions.length === 0,
+      })
+    }
     heapActions.push({
       label: t('Turn off Frame Generation'),
       action: 'disable-frame-generation',
@@ -901,11 +932,21 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (typeof midVramInt8FgIsRisky === 'function' && midVramInt8FgIsRisky()) {
       heapActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
     }
+    const heapRr = String(settingValue('ray_reconstruction') ?? '').toLowerCase()
+    if (heapRr === 'on') {
+      heapActions.push({ label: t('Turn off Ray Reconstruction'), action: 'disable-ray-reconstruction' })
+    }
     if (config.launch.asyncCompute) {
       heapActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
     }
     if (setupChecks.some(c => c.id === 'pagefile' && c.fix)) {
       heapActions.push({ label: 'Set Pagefile to System Managed', action: 'setup-pagefile' })
+    }
+    if (!config.launch.gpuCrashDiagnostics) {
+      heapActions.push({ label: t('Turn on GPU crash details'), action: 'enable-gpu-crash-diagnostics' })
+    }
+    if (setupChecks.some(c => c.id === 'nvprofile' && c.fix)) {
+      heapActions.push({ label: t('Apply NVIDIA profile'), action: 'setup-nvprofile' })
     }
     if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
       heapActions.push({ label: t('Turn on HAGS'), action: 'setup-hags' })
@@ -1211,6 +1252,28 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (config.launch.console === 'series-x') {
       avActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
     }
+    if (typeof midVramSeriesX4kIsRisky === 'function' && midVramSeriesX4kIsRisky()) {
+      avActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
+    }
+    if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
+      avActions.push({
+        label: t('Switch to FG 2×'),
+        action: 'apply-best-preset',
+        primary: avActions.length === 0,
+      })
+    } else if (typeof seriesXNativeIsRisky === 'function' && seriesXNativeIsRisky()) {
+      avActions.push({
+        label: t(typeof nativeQualityCta === 'function' ? nativeQualityCta() : 'Switch to DLSS Quality'),
+        action: 'apply-best-preset',
+        primary: avActions.length === 0,
+      })
+    } else if (typeof familyDriftIsActive === 'function' && familyDriftIsActive()) {
+      avActions.push({
+        label: t(typeof familyDriftCta === 'function' ? familyDriftCta() : 'Apply RTX preset'),
+        action: 'apply-best-preset',
+        primary: avActions.length === 0,
+      })
+    }
     avActions.push({
       label: t('Turn off Frame Generation'),
       action: 'disable-frame-generation',
@@ -1223,7 +1286,8 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (
       /DLSS INT8 Off/i.test(raw) ||
       /dlss int8 provides frame generation/i.test(raw) ||
-      (int8 !== '' && int8 !== 'off')
+      (int8 !== '' && int8 !== 'off') ||
+      (typeof midVramInt8FgIsRisky === 'function' && midVramInt8FgIsRisky())
     ) {
       avActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
     }
@@ -1233,11 +1297,21 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
       avActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
     }
+    const avRr = String(settingValue('ray_reconstruction') ?? '').toLowerCase()
+    if (avRr === 'on') {
+      avActions.push({ label: t('Turn off Ray Reconstruction'), action: 'disable-ray-reconstruction' })
+    }
     if (config.launch.asyncCompute) {
       avActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
     }
     if (setupChecks.some(c => c.id === 'pagefile' && c.fix)) {
       avActions.push({ label: 'Set Pagefile to System Managed', action: 'setup-pagefile' })
+    }
+    if (!config.launch.gpuCrashDiagnostics) {
+      avActions.push({ label: t('Turn on GPU crash details'), action: 'enable-gpu-crash-diagnostics' })
+    }
+    if (setupChecks.some(c => c.id === 'nvprofile' && c.fix)) {
+      avActions.push({ label: t('Apply NVIDIA profile'), action: 'setup-nvprofile' })
     }
     if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
       avActions.push({ label: t('Turn on HAGS'), action: 'setup-hags' })
@@ -1260,23 +1334,65 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (config.launch.console === 'series-x') {
       crashActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
     }
+    if (typeof midVramSeriesX4kIsRisky === 'function' && midVramSeriesX4kIsRisky()) {
+      crashActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
+    }
+    if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
+      crashActions.push({
+        label: t('Switch to FG 2×'),
+        action: 'apply-best-preset',
+        primary: crashActions.length === 0,
+      })
+    } else if (typeof seriesXNativeIsRisky === 'function' && seriesXNativeIsRisky()) {
+      crashActions.push({
+        label: t(typeof nativeQualityCta === 'function' ? nativeQualityCta() : 'Switch to DLSS Quality'),
+        action: 'apply-best-preset',
+        primary: crashActions.length === 0,
+      })
+    } else if (typeof familyDriftIsActive === 'function' && familyDriftIsActive()) {
+      crashActions.push({
+        label: t(typeof familyDriftCta === 'function' ? familyDriftCta() : 'Apply RTX preset'),
+        action: 'apply-best-preset',
+        primary: crashActions.length === 0,
+      })
+    }
     crashActions.push({
       label: t('Turn off Frame Generation'),
       action: 'disable-frame-generation',
       primary: crashActions.length === 0,
     })
+    if (config.launch.useMfgUnlocker) {
+      crashActions.push({ label: t('Turn off built-in MFG-Unlocker'), action: 'disable-mfg-unlocker' })
+    }
     const int8 = String(config.launch.dlssInt8 ?? 'off').trim().toLowerCase()
-    if (/DLSS INT8 Off/i.test(raw) || (int8 !== '' && int8 !== 'off')) {
+    if (
+      /DLSS INT8 Off/i.test(raw) ||
+      (int8 !== '' && int8 !== 'off') ||
+      (typeof midVramInt8FgIsRisky === 'function' && midVramInt8FgIsRisky())
+    ) {
       crashActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
     }
     if (!config.launch.disableNativeMods) {
       crashActions.push({ label: t('Turn off native mods'), action: 'disable-native-mods' })
+    }
+    if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
+      crashActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
+    }
+    const gameCodeRr = String(settingValue('ray_reconstruction') ?? '').toLowerCase()
+    if (gameCodeRr === 'on') {
+      crashActions.push({ label: t('Turn off Ray Reconstruction'), action: 'disable-ray-reconstruction' })
     }
     if (config.launch.asyncCompute) {
       crashActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
     }
     if (setupChecks.some(c => c.id === 'pagefile' && c.fix)) {
       crashActions.push({ label: 'Set Pagefile to System Managed', action: 'setup-pagefile' })
+    }
+    if (!config.launch.gpuCrashDiagnostics) {
+      crashActions.push({ label: t('Turn on GPU crash details'), action: 'enable-gpu-crash-diagnostics' })
+    }
+    if (setupChecks.some(c => c.id === 'nvprofile' && c.fix)) {
+      crashActions.push({ label: t('Apply NVIDIA profile'), action: 'setup-nvprofile' })
     }
     if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
       crashActions.push({ label: t('Turn on HAGS'), action: 'setup-hags' })
