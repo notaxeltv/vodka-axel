@@ -1731,24 +1731,24 @@ function seriesXNativeIsRisky(): boolean {
 }
 
 function renderUpscalingCallout(): string {
-  if (seriesXNativeIsRisky()) {
-    return `
-      <div class="callout" role="note">
-        <div class="callout-body">
-          <span class="callout-icon">${icons.info}</span>
-          <p class="callout-text">${tx('Native/DLAA on Series X is tight on ~12 GB cards (e.g. RTX 3080). Prefer DLSS Quality.')}</p>
-        </div>
-        <div class="callout-actions">
-          <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx('Switch to DLSS Quality')}</button>
-        </div>
-      </div>`
-  }
+  const nativeRisk = seriesXNativeIsRisky()
+    ? `
+    <div class="callout" role="note">
+      <div class="callout-body">
+        <span class="callout-icon">${icons.info}</span>
+        <p class="callout-text">${tx('Native/DLAA on Series X is tight on ~12 GB cards (e.g. RTX 3080). Prefer DLSS Quality.')}</p>
+      </div>
+      <div class="callout-actions">
+        <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx('Switch to DLSS Quality')}</button>
+      </div>
+    </div>`
+    : ''
 
   const nvidia = isNvidiaGpu()
   const stack = dlssFgStackState()
 
   if (!nvidia) {
-    return `
+    return `${nativeRisk}
       <div class="callout" role="note">
         <div class="callout-body">
           <span class="callout-icon">${icons.info}</span>
@@ -1766,7 +1766,7 @@ function renderUpscalingCallout(): string {
   const installLabel = stack.mfgRequired
     ? tx('Install DLSS FG + MFG')
     : tx('Install {0}', 'Streamline')
-  return `
+  return `${nativeRisk}
     <div class="callout" role="note">
       <div class="callout-body">
         <span class="callout-icon">${icons.spark}</span>
@@ -3556,17 +3556,28 @@ function applyBestPreset(): void {
     config.launch.subrenderWorkers = 8
     launchChanged = true
   }
-  if (launchChanged) {
-    void saveConfig(
-      preset?.console === 'series-x' ? t('Console: Series X') : t('Recommended settings'),
-    ).catch(() => undefined)
-  }
   if (nvidia) {
     // RTX 50 has native MFG — never enable MFG-Unlocker there.
     if (needsMfgUnlocker(hardware)) {
-      config.launch.useMfgUnlocker = true
-      void saveConfig(t('MFG-Unlocker: On')).catch(() => undefined)
+      if (!config.launch.useMfgUnlocker) {
+        config.launch.useMfgUnlocker = true
+        launchChanged = true
+      }
+    } else if (config.launch.useMfgUnlocker) {
+      config.launch.useMfgUnlocker = false
+      launchChanged = true
     }
+  }
+  if (launchChanged) {
+    void saveConfig(
+      preset?.console === 'series-x'
+        ? t('Series X · DLSS Quality + FG 2×')
+        : nvidia && needsMfgUnlocker(hardware) && config.launch.useMfgUnlocker
+          ? t('MFG-Unlocker: On')
+          : t('Recommended settings'),
+    ).catch(() => undefined)
+  }
+  if (nvidia) {
     pendingSettingWrites.upscaler = 'dlss'
     pendingSettingWrites.upscaler_mode = 'quality'
     pendingSettingWrites.frame_generation = '2x'

@@ -872,9 +872,10 @@ fn check_memory(facts: &Facts, cache_dir: &Path) -> Check {
         && facts.ram_gb <= 40.0
         && facts.logical_cores >= 24
     {
-        notes.push(
-            "Shader preparation caps near 8 workers on ~32 GB PCs — use 8 rendering threads on 16-core CPUs.".into(),
-        );
+        notes.push(format!(
+            "{logical} threads detected: shader preparation caps near 8 workers on ~32 GB — close browsers before Prepare Shaders and keep the pagefile System Managed.",
+            logical = facts.logical_cores
+        ));
     }
     Check::new("memory", title, status, notes.join(" "))
 }
