@@ -1172,4 +1172,8 @@ export default {
   "DLSS INT8": "DLSS INT8",
   "Turn off built-in MFG-Unlocker": "إيقاف MFG-Unlocker المدمج",
   "In-game Vibration & Haptics Strength at 0 also mutes adaptive triggers. Keep it above 0.": "تعيين Vibration & Haptics Strength على 0 في اللعبة يكتم أيضاً الزناد التكيفي. أبقه أعلى من 0.",
+  "NVIDIA Reflex": "NVIDIA Reflex",
+  "Frame Generation without NVIDIA Reflex adds latency. Turn Reflex On (or Boost).": "توليد الإطارات بدون NVIDIA Reflex يزيد زمن الاستجابة. فعّل Reflex (أو Boost).",
+  "Turn on NVIDIA Reflex": "تفعيل NVIDIA Reflex",
+  "NVIDIA Reflex On": "NVIDIA Reflex قيد التشغيل",
 } satisfies Record<string, string>

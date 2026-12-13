@@ -2190,6 +2190,33 @@ function renderFamilyDriftBannerOnPlay(): string {
     </div>`
 }
 
+function nvidiaFgWithoutReflex(): boolean {
+  if (!isNvidiaGpu()) return false
+  const fg = settingValue('frame_generation')
+  if (fg === 'default' || fg === 'off') return false
+  const reflex = settingValue('reflex')
+  return reflex === 'default' || reflex === 'off'
+}
+
+function renderReflexBannerOnPlay(): string {
+  if (!nvidiaFgWithoutReflex()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('NVIDIA Reflex')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'Frame Generation without NVIDIA Reflex adds latency. Turn Reflex On (or Boost).',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="enable-reflex">${tx('Turn on NVIDIA Reflex')}</button>
+      </div>
+    </div>`
+}
+
 function renderHdrBannerOnPlay(): string {
   if (settingValue('hdr') !== 'on') return ''
   return `
@@ -2433,6 +2460,7 @@ function renderQuickGraphicsInner(): string {
     ${renderNativeBannerOnPlay()}
     ${renderFg34BannerOnPlay()}
     ${renderFamilyDriftBannerOnPlay()}
+    ${renderReflexBannerOnPlay()}
     ${renderHdrBannerOnPlay()}
     ${renderNativeModsBannerOnPlay()}
     ${renderDualSenseBannerOnPlay()}
@@ -2582,6 +2610,9 @@ function renderTitleSettingRow(def: Definition): string {
   }
   if (def.key === 'upscaler' && familyDriftIsActive()) {
     extraAction = `<button type="button" class="btn sm" data-action="apply-best-preset"><span>${tx(familyDriftCta())}</span></button>`
+  }
+  if (def.key === 'reflex' && nvidiaFgWithoutReflex()) {
+    extraAction = `<button type="button" class="btn sm" data-action="enable-reflex"><span>${tx('Turn on NVIDIA Reflex')}</span></button>`
   }
 
   let controlHtml = ''
@@ -5387,6 +5418,13 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       pendingSettingWrites.ray_reconstruction = 'off'
       values.ray_reconstruction = 'off'
       await flushSettingWrites(t('Ray Reconstruction Off'))
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'enable-reflex':
+      pendingSettingWrites.reflex = 'on'
+      values.reflex = 'on'
+      await flushSettingWrites(t('NVIDIA Reflex On'))
       refreshSettingsViewPreservingFocus()
       updateQuickGraphics()
       break

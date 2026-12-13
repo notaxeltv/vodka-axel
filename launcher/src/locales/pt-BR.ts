@@ -1172,4 +1172,8 @@ export default {
   "DLSS INT8": "DLSS INT8",
   "Turn off built-in MFG-Unlocker": "Desativar MFG-Unlocker integrado",
   "In-game Vibration & Haptics Strength at 0 also mutes adaptive triggers. Keep it above 0.": "Vibration & Haptics Strength em 0 no jogo também silencia os gatilhos adaptativos. Mantenha acima de 0.",
+  "NVIDIA Reflex": "NVIDIA Reflex",
+  "Frame Generation without NVIDIA Reflex adds latency. Turn Reflex On (or Boost).": "Geração de quadros sem NVIDIA Reflex aumenta a latência. Ative Reflex (ou Boost).",
+  "Turn on NVIDIA Reflex": "Ativar NVIDIA Reflex",
+  "NVIDIA Reflex On": "NVIDIA Reflex ligado",
 } satisfies Record<string, string>

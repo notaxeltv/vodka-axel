@@ -1385,4 +1385,8 @@ export default {
   "DLSS INT8": "DLSS INT8",
   "Turn off built-in MFG-Unlocker": "내장 MFG-Unlocker 끄기",
   "In-game Vibration & Haptics Strength at 0 also mutes adaptive triggers. Keep it above 0.": "게임 내 Vibration & Haptics Strength가 0이면 적응형 트리거도 꺼집니다. 0보다 높게 유지하세요.",
+  "NVIDIA Reflex": "NVIDIA Reflex",
+  "Frame Generation without NVIDIA Reflex adds latency. Turn Reflex On (or Boost).": "NVIDIA Reflex 없이 프레임 생성을 쓰면 지연이 늘어납니다. Reflex(또는 Boost)를 켜세요.",
+  "Turn on NVIDIA Reflex": "NVIDIA Reflex 켜기",
+  "NVIDIA Reflex On": "NVIDIA Reflex 켜짐",
 } satisfies Record<string, string>
