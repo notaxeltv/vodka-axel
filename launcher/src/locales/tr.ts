@@ -1192,4 +1192,5 @@ export default {
   "Upscaler Balanced": "Upscaler Balanced",
   "Texture Detail −2": "Doku ayrıntısı −2",
   "Under 7 GB VRAM, Texture Detail −2 levels avoids black/blurry textures and Out of VRAM crashes.": "7 GB altı VRAM’de doku ayrıntısı −2, siyah/bulanık dokuları ve Out of VRAM çökmelerini önler.",
+  "Play again": "Tekrar oyna",
 } satisfies Record<string, string>

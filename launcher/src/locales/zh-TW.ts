@@ -1433,4 +1433,5 @@ export default {
   "Upscaler Balanced": "超解析度 Balanced",
   "Texture Detail −2": "材質細節 −2",
   "Under 7 GB VRAM, Texture Detail −2 levels avoids black/blurry textures and Out of VRAM crashes.": "顯示記憶體不足 7 GB 時，材質細節 −2 可避免材質變黑/模糊以及記憶體不足當機。",
+  "Play again": "再次遊玩",
 } satisfies Record<string, string>

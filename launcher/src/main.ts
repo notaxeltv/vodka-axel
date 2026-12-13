@@ -606,6 +606,29 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       ],
     }
   }
+  if (/30-Second Hang Watchdog|Known engine fault at the title screen/i.test(raw)) {
+    return {
+      text: raw,
+      actions: [{ label: t('Play again'), action: 'play-anyway', primary: true }, logs],
+    }
+  }
+  if (
+    /Game Assertion \(0x80000003\)/i.test(raw) &&
+    /Missing|Corrupted|corrupt|\.rpf|ttdb|appdata0/i.test(raw)
+  ) {
+    const pick = !String(config.paths?.gameDir ?? '').trim()
+    return {
+      text: raw,
+      actions: [
+        {
+          label: t(pick ? 'Choose Folder' : 'Open Game & Paths'),
+          action: pick ? 'notice-pick-game' : 'notice-open-game',
+          primary: true,
+        },
+        logs,
+      ],
+    }
+  }
   if (/Crash \(0xC0000005 in NVIDIA \/ Frame Gen driver\)/i.test(raw)) {
     const nvidiaFgActions: NoticeAction[] = []
     if (config.launch.useMfgUnlocker) {
@@ -2431,6 +2454,23 @@ function renderNativeModsBannerOnPlay(): string {
 }
 
 function renderDualSenseBannerOnPlay(): string {
+  if (config.launch.dsInput === 'sdl') {
+    return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('PlayStation input')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'Keyboard and mouse: SDL PlayStation input can register each press twice (including in the gym). Use Auto or Native if you play with KBM.',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="ds-input-auto">${tx('Switch to Auto')}</button>
+      </div>
+    </div>`
+  }
   if (config.launch.dsInput !== 'native') return ''
   let sub = t('Native PlayStation input pauses other pads while a DualSense is connected. Adaptive triggers need Native or Auto, USB, and Steam Input off for VODKA.')
   if (config.launch.dsTriggers) {

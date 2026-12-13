@@ -1391,4 +1391,5 @@ export default {
   "Upscaler Balanced": "超分辨率 Balanced",
   "Texture Detail −2": "纹理细节 −2",
   "Under 7 GB VRAM, Texture Detail −2 levels avoids black/blurry textures and Out of VRAM crashes.": "显存不足 7 GB 时，纹理细节 −2 可避免纹理发黑/模糊以及显存不足崩溃。",
+  "Play again": "再次游玩",
 } satisfies Record<string, string>

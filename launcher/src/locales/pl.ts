@@ -1192,4 +1192,5 @@ export default {
   "Upscaler Balanced": "Upscaler Balanced",
   "Texture Detail −2": "Szczegółowość tekstur −2",
   "Under 7 GB VRAM, Texture Detail −2 levels avoids black/blurry textures and Out of VRAM crashes.": "Poniżej 7 GB VRAM szczegółowość tekstur −2 zapobiega czarnym/rozmytym teksturom i awariom Out of VRAM.",
+  "Play again": "Zagraj ponownie",
 } satisfies Record<string, string>

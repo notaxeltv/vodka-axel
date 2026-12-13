@@ -1405,4 +1405,5 @@ export default {
   "Upscaler Balanced": "Upscaler Balanced",
   "Texture Detail −2": "텍스처 세부 묘사 −2",
   "Under 7 GB VRAM, Texture Detail −2 levels avoids black/blurry textures and Out of VRAM crashes.": "VRAM 7 GB 미만에서는 텍스처 세부 묘사 −2가 검거나 흐린 텍스처와 Out of VRAM 크래시를 줄입니다.",
+  "Play again": "다시 플레이",
 } satisfies Record<string, string>

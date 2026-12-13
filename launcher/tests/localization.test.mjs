@@ -559,6 +559,30 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.equal(accessViolation.actions[0].primary, true)
   assert.ok(accessViolation.actions.some(a => a.action === 'disable-mfg-unlocker'))
   state.config.launch.useMfgUnlocker = false
+  const hangWatchdog = state.refineFailureNotice({
+    message: '30-Second Hang Watchdog (0xC0000005): A game frame stalled. Click Play again.',
+    startupError: null,
+  })
+  assert.equal(hangWatchdog.actions[0].action, 'play-anyway')
+  assert.equal(hangWatchdog.actions[0].primary, true)
+  const titleScreen = state.refineFailureNotice({
+    message: 'Known engine fault at the title screen (0xC0000005 at +0x56edab). Click Play again.',
+    startupError: null,
+  })
+  assert.equal(titleScreen.actions[0].action, 'play-anyway')
+  state.config.paths.gameDir = 'F:/Game'
+  const gameAssert = state.refineFailureNotice({
+    message: 'Game Assertion (0x80000003): Missing or corrupted appdata0.rpf / ttdb files.',
+    startupError: null,
+  })
+  assert.equal(gameAssert.actions[0].action, 'notice-open-game')
+  assert.equal(gameAssert.actions[0].primary, true)
+  state.config.paths.gameDir = ''
+  const gameAssertPick = state.refineFailureNotice({
+    message: 'Game Assertion (0x80000003): Missing packs.rpf.',
+    startupError: null,
+  })
+  assert.equal(gameAssertPick.actions[0].action, 'notice-pick-game')
   state.setupChecks = [{ id: 'gpupref', fix: true, detail: 'This PC has more than one GPU.' }]
   const bare409 = state.refineFailureNotice({ message: 'internal VODKA error: 0xc0000409', startupError: null })
   assert.equal(bare409.actions[0].action, 'setup-gpupref')
