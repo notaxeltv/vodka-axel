@@ -2073,6 +2073,25 @@ function renderMidVram4kBannerOnPlay(): string {
     </div>`
 }
 
+function renderGpuCrashDiagnosticsBannerOnPlay(): string {
+  if (!isMidVramDesktop(vramGiB()) || config.launch.gpuCrashDiagnostics) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('GPU crash details')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'On ~10–12 GB cards, turn on GPU crash details before chasing Out of VRAM or 0x887A0005–7 hangs — then share launcher.log.',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="enable-gpu-crash-diagnostics">${tx('Turn on GPU crash details')}</button>
+      </div>
+    </div>`
+}
+
 function renderInt8FgBannerOnPlay(): string {
   if (!midVramInt8FgIsRisky()) return ''
   return `
@@ -2504,6 +2523,7 @@ function renderQuickGraphicsInner(): string {
     ${renderPrepareBannerOnPlay()}
     ${renderSubrenderBannerOnPlay()}
     ${renderMidVram4kBannerOnPlay()}
+    ${renderGpuCrashDiagnosticsBannerOnPlay()}
     ${renderInt8FgBannerOnPlay()}
     ${renderRayReconstructionBannerOnPlay()}
     ${renderUltrawideBannerOnPlay()}

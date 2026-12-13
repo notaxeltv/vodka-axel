@@ -1179,4 +1179,5 @@ export default {
   "Set Rendering threads to 8": "ضبط خيوط معالجة الرسومات على 8",
   "Set Resolution to 1440p": "تعيين الدقة إلى 1440p",
   "Resolution: 2560×1440": "الدقة: 2560×1440",
+  "On ~10–12 GB cards, turn on GPU crash details before chasing Out of VRAM or 0x887A0005–7 hangs — then share launcher.log.": "على بطاقات ~10–12 غيغابايت، شغّل تفاصيل تعطل بطاقة الرسومات قبل ملاحقة نفاد ذاكرة الفيديو أو تعليقات 0x887A0005–7 — ثم شارك launcher.log.",
 } satisfies Record<string, string>

@@ -1179,4 +1179,5 @@ export default {
   "Set Rendering threads to 8": "Definir threads de renderização como 8",
   "Set Resolution to 1440p": "Definir Resolução como 1440p",
   "Resolution: 2560×1440": "Resolução: 2560×1440",
+  "On ~10–12 GB cards, turn on GPU crash details before chasing Out of VRAM or 0x887A0005–7 hangs — then share launcher.log.": "Em placas de ~10–12 GB, ative os detalhes de falhas da GPU antes de caçar Out of VRAM ou travamentos 0x887A0005–7 — depois compartilhe o launcher.log.",
 } satisfies Record<string, string>

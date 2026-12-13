@@ -1392,4 +1392,5 @@ export default {
   "Set Rendering threads to 8": "렌더링 스레드를 8로 설정",
   "Set Resolution to 1440p": "해상도를 1440p로 설정",
   "Resolution: 2560×1440": "해상도: 2560×1440",
+  "On ~10–12 GB cards, turn on GPU crash details before chasing Out of VRAM or 0x887A0005–7 hangs — then share launcher.log.": "~10–12 GB 카드에서는 Out of VRAM이나 0x887A0005–7 멈춤을 추적하기 전에 GPU 오류 세부 정보를 켠 뒤 launcher.log를 공유하세요.",
 } satisfies Record<string, string>
