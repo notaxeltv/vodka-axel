@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  graphicsStackFamilyDrift,
+  graphicsStackMatches,
   presetDriftFromState,
+  recommendedGraphicsStack,
   recommendedPresetFromVram,
   seriesXHighFgRisky,
   seriesXNativeRisky,
@@ -28,6 +31,14 @@ test('seriesXNativeRisky on mid-VRAM Series X', () => {
   )
   assert.equal(
     seriesXNativeRisky({ ...midVram, upscaler: 'fsr', upscalerMode: 'native' }),
+    true,
+  )
+  assert.equal(
+    seriesXNativeRisky({ ...midVram, upscaler: 'xess', upscalerMode: 'native' }),
+    true,
+  )
+  assert.equal(
+    seriesXNativeRisky({ ...midVram, upscaler: 'off', upscalerMode: 'native' }),
     false,
   )
   assert.equal(
@@ -43,6 +54,108 @@ test('seriesXHighFgRisky on mid-VRAM Series X', () => {
   assert.equal(seriesXHighFgRisky({ console: 'series-x', vramGiB: 16, frameGeneration: '4x' }), false)
 })
 
+test('graphicsStackMatches and family drift', () => {
+  assert.deepEqual(recommendedGraphicsStack(true), {
+    upscaler: 'dlss',
+    upscalerMode: 'quality',
+    frameGeneration: '2x',
+    frameGenerator: 'dlss',
+    reflex: 'on',
+  })
+  assert.deepEqual(recommendedGraphicsStack(false), {
+    upscaler: 'fsr',
+    upscalerMode: 'quality',
+    frameGeneration: '2x',
+    frameGenerator: 'fsr',
+  })
+  assert.equal(
+    graphicsStackMatches({
+      nvidia: true,
+      upscaler: 'dlss',
+      upscalerMode: 'quality',
+      frameGeneration: '2x',
+      frameGenerator: 'dlss',
+      reflex: 'on',
+    }),
+    true,
+  )
+  assert.equal(
+    graphicsStackMatches({
+      nvidia: true,
+      upscaler: 'dlss',
+      upscalerMode: 'quality',
+      frameGeneration: '2x',
+      frameGenerator: 'dlss',
+      reflex: 'off',
+    }),
+    false,
+  )
+  assert.equal(
+    graphicsStackMatches({
+      nvidia: false,
+      upscaler: 'fsr',
+      upscalerMode: 'quality',
+      frameGeneration: '2x',
+      frameGenerator: 'fsr',
+    }),
+    true,
+  )
+  assert.equal(
+    graphicsStackFamilyDrift({
+      nvidia: true,
+      upscaler: 'fsr',
+      frameGeneration: '2x',
+      frameGenerator: 'fsr',
+    }),
+    true,
+  )
+  assert.equal(
+    graphicsStackFamilyDrift({
+      nvidia: true,
+      upscaler: 'xess',
+      frameGeneration: 'off',
+      frameGenerator: 'dlss',
+    }),
+    true,
+  )
+  assert.equal(
+    graphicsStackFamilyDrift({
+      nvidia: true,
+      upscaler: 'dlss',
+      frameGeneration: '2x',
+      frameGenerator: 'fsr',
+    }),
+    true,
+  )
+  assert.equal(
+    graphicsStackFamilyDrift({
+      nvidia: true,
+      upscaler: 'dlss',
+      frameGeneration: '2x',
+      frameGenerator: 'dlss',
+    }),
+    false,
+  )
+  assert.equal(
+    graphicsStackFamilyDrift({
+      nvidia: false,
+      upscaler: 'dlss',
+      frameGeneration: '2x',
+      frameGenerator: 'dlss',
+    }),
+    true,
+  )
+  assert.equal(
+    graphicsStackFamilyDrift({
+      nvidia: false,
+      upscaler: 'fsr',
+      frameGeneration: '2x',
+      frameGenerator: 'fsr',
+    }),
+    false,
+  )
+})
+
 test('presetDriftFromState', () => {
   const base = {
     console: 'series-x',
@@ -54,6 +167,7 @@ test('presetDriftFromState', () => {
   }
   assert.equal(presetDriftFromState(base), false)
   assert.equal(presetDriftFromState({ ...base, upscalerMode: 'native' }), true)
+  assert.equal(presetDriftFromState({ ...base, upscaler: 'fsr', upscalerMode: 'native' }), true)
   assert.equal(presetDriftFromState({ ...base, frameGeneration: '3x' }), true)
   assert.equal(
     presetDriftFromState({
@@ -89,4 +203,36 @@ test('presetDriftFromState', () => {
   assert.equal(presetDriftFromState({ ...base, prepareMode: 'fast' }), true)
   assert.equal(presetDriftFromState({ ...base, lazyPipelines: true }), true)
   assert.equal(presetDriftFromState({ ...base, prepareMode: 'full', lazyPipelines: false }), false)
+  assert.equal(
+    presetDriftFromState({ ...base, logicalCores: 16, subrenderWorkers: 4 }),
+    true,
+  )
+  assert.equal(
+    presetDriftFromState({ ...base, logicalCores: 16, subrenderWorkers: 8 }),
+    false,
+  )
+  assert.equal(
+    presetDriftFromState({ ...base, mfgRequired: true, useMfgUnlocker: false }),
+    true,
+  )
+  assert.equal(
+    presetDriftFromState({ ...base, mfgRequired: true, useMfgUnlocker: true }),
+    false,
+  )
+  assert.equal(
+    presetDriftFromState({
+      ...base,
+      nvidia: true,
+      frameGenerator: 'fsr',
+    }),
+    true,
+  )
+  assert.equal(
+    presetDriftFromState({
+      ...base,
+      nvidia: true,
+      frameGenerator: 'dlss',
+    }),
+    false,
+  )
 })

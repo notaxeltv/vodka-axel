@@ -1,5 +1,7 @@
 import {
+  graphicsStackMatches,
   presetDriftFromState,
+  recommendedGraphicsStack,
   recommendedPresetFromVram,
   seriesXHighFgRisky,
   seriesXNativeRisky,
@@ -1344,6 +1346,7 @@ function renderXessBannerOnPlay(): string {
 }
 
 function presetDrift(): boolean {
+  const stack = dlssFgStackState()
   return presetDriftFromState({
     console: config.launch.console,
     textureDetail: settingValue('texture_detail'),
@@ -1353,6 +1356,24 @@ function presetDrift(): boolean {
     frameGeneration: settingValue('frame_generation'),
     prepareMode: config.launch.prepareMode,
     lazyPipelines: config.launch.lazyPipelines,
+    nvidia: isNvidiaGpu(),
+    frameGenerator: settingValue('frame_generator'),
+    reflex: settingValue('reflex'),
+    subrenderWorkers: config.launch.subrenderWorkers,
+    logicalCores: hardware?.logicalCores,
+    useMfgUnlocker: config.launch.useMfgUnlocker,
+    mfgRequired: stack.mfgRequired,
+  })
+}
+
+function recommendedStackAlreadyApplied(): boolean {
+  return graphicsStackMatches({
+    nvidia: isNvidiaGpu(),
+    upscaler: settingValue('upscaler'),
+    upscalerMode: settingValue('upscaler_mode'),
+    frameGeneration: settingValue('frame_generation'),
+    frameGenerator: settingValue('frame_generator'),
+    reflex: settingValue('reflex'),
   })
 }
 
@@ -1394,7 +1415,9 @@ function renderQuickGraphicsInner(): string {
       ${row(
         t('Console profile'),
         recommendedPreset()?.console === 'series-x'
-          ? t('~10 GB+ VRAM: Series X with DLSS Quality is the usual sweet spot.')
+          ? isNvidiaGpu()
+            ? t('~10 GB+ VRAM: Series X with DLSS Quality is the usual sweet spot.')
+            : t('~10 GB+ VRAM: Series X with FSR Quality is the usual sweet spot.')
           : t('Series S uses less video memory. Series X shows more detail.'),
         renderSegmentedHtml('option', 'console', config.launch.console, [
           { value: 'series-s', label: 'Series S' },
@@ -1815,15 +1838,20 @@ function seriesXHighFgIsRisky(): boolean {
 
 function renderMidVramRiskCallouts(): string {
   let html = ''
+  const nvidia = isNvidiaGpu()
   if (seriesXNativeIsRisky()) {
     html += `
     <div class="callout" role="note">
       <div class="callout-body">
         <span class="callout-icon">${icons.info}</span>
-        <p class="callout-text">${tx('Native/DLAA on Series X is tight on ~12 GB cards (e.g. RTX 3080). Prefer DLSS Quality.')}</p>
+        <p class="callout-text">${nvidia
+          ? tx('Native/DLAA on Series X is tight on ~12 GB cards (e.g. RTX 3080). Prefer DLSS Quality.')
+          : tx('Native upscaling on Series X is tight on ~12 GB cards. Prefer FSR Quality.')}</p>
       </div>
       <div class="callout-actions">
-        <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx('Switch to DLSS Quality')}</button>
+        <button type="button" class="btn sm primary" data-action="apply-best-preset">${nvidia
+          ? tx('Switch to DLSS Quality')
+          : tx('Switch to FSR Quality')}</button>
       </div>
     </div>`
   }
@@ -1847,6 +1875,7 @@ function renderUpscalingCallout(): string {
 
   const nvidia = isNvidiaGpu()
   const stack = dlssFgStackState()
+  const alreadyApplied = recommendedStackAlreadyApplied()
 
   if (!nvidia) {
     return `${nativeRisk}
@@ -1857,9 +1886,13 @@ function renderUpscalingCallout(): string {
             ${vendor(hardware) === 'amd' ? tx('Use FSR on Radeon. DLSS requires an NVIDIA RTX card.') : tx('Try FSR Quality with 2× frame generation on AMD or Intel.')}
           </p>
         </div>
-        <div class="callout-actions">
+        ${
+          alreadyApplied
+            ? ''
+            : `<div class="callout-actions">
           <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx('Apply FSR 2× Setup')}</button>
-        </div>
+        </div>`
+        }
       </div>`
   }
 
@@ -1867,6 +1900,10 @@ function renderUpscalingCallout(): string {
   const installLabel = stack.mfgRequired
     ? tx('Install DLSS FG + MFG')
     : tx('Install {0}', 'Streamline')
+  const showApply = !alreadyApplied
+  if (!needsInstall && !showApply) {
+    return nativeRisk
+  }
   return `${nativeRisk}
     <div class="callout" role="note">
       <div class="callout-body">
@@ -1881,7 +1918,11 @@ function renderUpscalingCallout(): string {
             ? `<button type="button" class="btn sm primary" data-action="install-dlss-fg">${icons.download}<span>${installLabel}</span></button>`
             : ''
         }
-        <button type="button" class="btn sm ${needsInstall ? '' : 'primary'}" data-action="apply-best-preset">${tx('Apply RTX preset')}</button>
+        ${
+          showApply
+            ? `<button type="button" class="btn sm ${needsInstall ? '' : 'primary'}" data-action="apply-best-preset">${tx('Apply RTX preset')}</button>`
+            : ''
+        }
       </div>
     </div>`
 }
@@ -3412,6 +3453,17 @@ async function pickPath(key: keyof Paths | 'mfgUnlocker'): Promise<void> {
 async function launchProcess(kind: ProcessKind): Promise<void> {
   if (isBusyProcess() || runtimeBusy || modsBusy || updateInstalling) return
   if (!pathsReady(kind, pathStates)) return
+  if (kind === 'play' && !presetDriftLaunchHinted && presetDrift()) {
+    setNotice(
+      t('Graphics still differ from the recommendation for this PC. Apply recommended under Quick settings, then press Play again.'),
+      false,
+      [
+        { label: t('Apply recommended'), action: 'apply-best-preset', primary: true },
+        { label: t('Play anyway'), action: 'play-anyway' },
+      ],
+    )
+    return
+  }
   starting = true
   resetLiveMetrics(kind)
   updateChrome()
@@ -3431,14 +3483,6 @@ async function launchProcess(kind: ProcessKind): Promise<void> {
     await flushPendingWrites()
     if (needsCache && edit !== cacheEdit) return
     if (revision !== updateRevision || updateInstalling || !pathsReady(kind, pathStates)) return
-    if (kind === 'play' && !presetDriftLaunchHinted && presetDrift()) {
-      presetDriftLaunchHinted = true
-      setNotice(
-        t('Graphics still differ from the recommendation for this PC. Apply recommended under Quick settings when you can.'),
-        false,
-        [{ label: t('Apply recommended'), action: 'apply-best-preset', primary: true }],
-      )
-    }
     await invoke<void>('start_process', { config, kind, changes: {} })
   } catch (error) {
     telemetry.startedAt = null
@@ -3683,30 +3727,23 @@ function applyHardwareLaunchTweaks(preset: { console: string; texture: string } 
 }
 
 function queueRecommendedGraphics(nvidia: boolean): void {
-  if (nvidia) {
-    pendingSettingWrites.upscaler = 'dlss'
-    pendingSettingWrites.upscaler_mode = 'quality'
-    pendingSettingWrites.frame_generation = '2x'
-    pendingSettingWrites.frame_generator = 'dlss'
-    pendingSettingWrites.reflex = 'on'
-    values.upscaler = 'dlss'
-    values.upscaler_mode = 'quality'
-    values.frame_generation = '2x'
-    values.frame_generator = 'dlss'
-    values.reflex = 'on'
-  } else {
-    pendingSettingWrites.upscaler = 'fsr'
-    pendingSettingWrites.upscaler_mode = 'quality'
-    pendingSettingWrites.frame_generation = '2x'
-    pendingSettingWrites.frame_generator = 'fsr'
-    values.upscaler = 'fsr'
-    values.upscaler_mode = 'quality'
-    values.frame_generation = '2x'
-    values.frame_generator = 'fsr'
+  const stack = recommendedGraphicsStack(nvidia)
+  pendingSettingWrites.upscaler = stack.upscaler
+  pendingSettingWrites.upscaler_mode = stack.upscalerMode
+  pendingSettingWrites.frame_generation = stack.frameGeneration
+  pendingSettingWrites.frame_generator = stack.frameGenerator
+  values.upscaler = stack.upscaler
+  values.upscaler_mode = stack.upscalerMode
+  values.frame_generation = stack.frameGeneration
+  values.frame_generator = stack.frameGenerator
+  if (stack.reflex != null) {
+    pendingSettingWrites.reflex = stack.reflex
+    values.reflex = stack.reflex
   }
 }
 
-function applyBestPreset(): void {
+async function applyBestPreset(): Promise<void> {
+  if (isBusyProcess() || runtimeBusy || modsBusy || updateInstalling || setupBusy) return
   const nvidia = isNvidiaGpu()
   const preset = recommendedPreset()
   const launchChanged = applyHardwareLaunchTweaks(preset)
@@ -3719,7 +3756,7 @@ function applyBestPreset(): void {
     pendingSettingWrites.texture_detail = preset.texture
   }
   if (launchChanged) {
-    void saveConfig().catch(() => undefined)
+    await saveConfig().catch(() => undefined)
   }
   queueRecommendedGraphics(nvidia)
   const notice = nvidia
@@ -3727,7 +3764,7 @@ function applyBestPreset(): void {
       ? t('Series X · DLSS Quality + FG 2×')
       : t('DLSS Quality + DLSS FG 2× + Reflex')
     : t('FSR Quality + FSR FG 2×')
-  void flushSettingWrites(notice)
+  await flushSettingWrites(notice)
   refreshSettingsViewPreservingFocus()
   updateQuickGraphics()
   updateFactsBar()
@@ -3838,6 +3875,7 @@ async function refreshPcChecks(): Promise<void> {
       config,
       console: config.launch.console,
       texture: settingValue('texture_detail'),
+      upscaler: settingValue('upscaler'),
       upscalerMode: settingValue('upscaler_mode'),
       frameGeneration: settingValue('frame_generation'),
     })
@@ -4167,7 +4205,11 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       break
     }
     case 'apply-best-preset':
-      applyBestPreset()
+      await applyBestPreset()
+      break
+    case 'play-anyway':
+      presetDriftLaunchHinted = true
+      await launchProcess('play')
       break
     case 'install-dlss-fg': {
       const stack = dlssFgStackState()
@@ -4176,7 +4218,7 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
         : stack.mfgRequired ? ['streamline', 'mfg'] : ['streamline']
       await installRuntimeIds(toInstall)
       if (isNvidiaGpu()) {
-        applyBestPreset()
+        await applyBestPreset()
       }
       break
     }

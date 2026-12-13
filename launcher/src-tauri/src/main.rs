@@ -315,10 +315,12 @@ async fn pc_checks(
     config: Config,
     console: String,
     texture: String,
+    upscaler: Option<String>,
     upscaler_mode: Option<String>,
     frame_generation: Option<String>,
 ) -> Reply<Vec<pcsetup::Check>> {
     let root = runtime_root(&state, &config);
+    let upscaler = upscaler.unwrap_or_default();
     let upscaler_mode = upscaler_mode.unwrap_or_default();
     let frame_generation = frame_generation.unwrap_or_default();
     async_runtime::spawn_blocking(move || {
@@ -327,6 +329,7 @@ async fn pc_checks(
             &root,
             &console,
             &texture,
+            &upscaler,
             &upscaler_mode,
             &frame_generation,
         )

@@ -2,12 +2,39 @@ export type ConsolePreset = 'series-s' | 'series-x'
 
 export type RecommendedPreset = { console: ConsolePreset; texture: string }
 
+export type GraphicsStack = {
+  upscaler: string
+  upscalerMode: string
+  frameGeneration: string
+  frameGenerator: string
+  reflex?: string
+}
+
 /** Mirrors `pcsetup::recommended_preset` (Rust): console and texture detail by VRAM. */
 export function recommendedPresetFromVram(vramGiB: number): RecommendedPreset | null {
   if (vramGiB <= 0) return null
   if (vramGiB < 7) return { console: 'series-s', texture: '2 levels down' }
   if (vramGiB < 10) return { console: 'series-s', texture: 'default' }
   return { console: 'series-x', texture: 'default' }
+}
+
+/** DLSS stack on NVIDIA, FSR stack otherwise. */
+export function recommendedGraphicsStack(nvidia: boolean): GraphicsStack {
+  if (nvidia) {
+    return {
+      upscaler: 'dlss',
+      upscalerMode: 'quality',
+      frameGeneration: '2x',
+      frameGenerator: 'dlss',
+      reflex: 'on',
+    }
+  }
+  return {
+    upscaler: 'fsr',
+    upscalerMode: 'quality',
+    frameGeneration: '2x',
+    frameGenerator: 'fsr',
+  }
 }
 
 export function seriesXNativeRisky(params: {
@@ -19,8 +46,8 @@ export function seriesXNativeRisky(params: {
   if (params.console !== 'series-x') return false
   const gb = params.vramGiB
   if (gb <= 0 || gb >= 14) return false
-  const up = params.upscaler
-  if (up !== 'dlss' && up !== 'default') return false
+  const up = String(params.upscaler ?? '').trim().toLowerCase()
+  if (up === 'off') return false
   const mode = String(params.upscalerMode ?? '').trim().toLowerCase()
   return mode === 'native'
 }
@@ -37,6 +64,46 @@ export function seriesXHighFgRisky(params: {
   return fg === '3x' || fg === '4x'
 }
 
+/** Exact Quality + 2× + matching generator (+ Reflex on NVIDIA). */
+export function graphicsStackMatches(params: {
+  nvidia: boolean
+  upscaler: string
+  upscalerMode: string
+  frameGeneration: string
+  frameGenerator: string
+  reflex?: string
+}): boolean {
+  const want = recommendedGraphicsStack(params.nvidia)
+  if (params.upscaler !== want.upscaler) return false
+  if (params.upscalerMode !== want.upscalerMode) return false
+  if (params.frameGeneration !== want.frameGeneration) return false
+  if (params.frameGenerator !== want.frameGenerator) return false
+  if (want.reflex != null && params.reflex !== want.reflex) return false
+  return true
+}
+
+/** NVIDIA on FSR/XeSS or AMD/Intel on DLSS; wrong FG generator while FG is on. */
+export function graphicsStackFamilyDrift(params: {
+  nvidia: boolean
+  upscaler: string
+  frameGeneration: string
+  frameGenerator: string
+}): boolean {
+  const up = String(params.upscaler ?? '').trim().toLowerCase()
+  const gen = String(params.frameGenerator ?? '').trim().toLowerCase()
+  const fg = String(params.frameGeneration ?? '').trim().toLowerCase()
+  const fgOn = fg !== '' && fg !== 'off' && fg !== 'default'
+
+  if (params.nvidia) {
+    if (up === 'fsr' || up === 'xess') return true
+    if (fgOn && gen !== 'dlss' && gen !== 'default') return true
+  } else {
+    if (up === 'dlss') return true
+    if (fgOn && gen === 'dlss') return true
+  }
+  return false
+}
+
 /** True when launch settings still differ from the VRAM-based recommendation (incl. mid-VRAM risks). */
 export function presetDriftFromState(params: {
   console: string
@@ -47,11 +114,41 @@ export function presetDriftFromState(params: {
   frameGeneration: string
   prepareMode?: string
   lazyPipelines?: boolean
+  nvidia?: boolean
+  frameGenerator?: string
+  reflex?: string
+  subrenderWorkers?: number
+  logicalCores?: number
+  useMfgUnlocker?: boolean
+  mfgRequired?: boolean
 }): boolean {
   if (seriesXNativeRisky(params)) return true
   if (seriesXHighFgRisky(params)) return true
   if (params.prepareMode != null && params.prepareMode !== 'full') return true
   if (params.lazyPipelines === true) return true
+  if (
+    params.logicalCores != null &&
+    params.subrenderWorkers != null &&
+    params.logicalCores >= 16 &&
+    params.subrenderWorkers < 8
+  ) {
+    return true
+  }
+  if (params.mfgRequired != null && params.useMfgUnlocker != null) {
+    if (params.mfgRequired !== params.useMfgUnlocker) return true
+  }
+  if (params.nvidia != null && params.frameGenerator != null) {
+    if (
+      graphicsStackFamilyDrift({
+        nvidia: params.nvidia,
+        upscaler: params.upscaler,
+        frameGeneration: params.frameGeneration,
+        frameGenerator: params.frameGenerator,
+      })
+    ) {
+      return true
+    }
+  }
   const preset = recommendedPresetFromVram(params.vramGiB)
   if (!preset) return false
   if (params.console !== preset.console) return true

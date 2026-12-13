@@ -79,8 +79,11 @@ pub fn preset_matches(
     console: &str,
     texture: &str,
     vram_gb: f64,
+    upscaler: &str,
     upscaler_mode: &str,
     frame_generation: &str,
+    prepare_mode: &str,
+    lazy_pipelines: bool,
 ) -> bool {
     if console != want_console {
         return false;
@@ -88,8 +91,18 @@ pub fn preset_matches(
     if want_texture != "default" && texture != want_texture {
         return false;
     }
+    if prepare_mode != "full" {
+        return false;
+    }
+    if lazy_pipelines {
+        return false;
+    }
     if want_console == "series-x" && vram_gb > 0.0 && vram_gb < 14.0 {
-        if !upscaler_mode.trim().is_empty() && upscaler_mode.trim().eq_ignore_ascii_case("native") {
+        let up = upscaler.trim().to_ascii_lowercase();
+        if up != "off"
+            && !upscaler_mode.trim().is_empty()
+            && upscaler_mode.trim().eq_ignore_ascii_case("native")
+        {
             return false;
         }
         let fg = frame_generation.trim().to_ascii_lowercase();
@@ -426,8 +439,11 @@ fn check_preset(
     facts: &Facts,
     console: &str,
     texture: &str,
+    upscaler: &str,
     upscaler_mode: &str,
     frame_generation: &str,
+    prepare_mode: &str,
+    lazy_pipelines: bool,
 ) -> Option<Check> {
     let (want_console, want_texture) = recommended_preset(facts.vram_gb)?;
     let title = "Settings for your VRAM";
@@ -437,11 +453,19 @@ fn check_preset(
         console,
         texture,
         facts.vram_gb,
+        upscaler,
         upscaler_mode,
         frame_generation,
+        prepare_mode,
+        lazy_pipelines,
     );
     let wanted = if want_console == "series-x" {
-        "Series X with DLSS Quality (avoid Native/DLAA on 12 GB cards; keep Frame Generation at 2×)".to_owned()
+        if facts.vendor == 0x10de {
+            "Series X with DLSS Quality (avoid Native/DLAA on 12 GB cards; keep Frame Generation at 2×)"
+                .to_owned()
+        } else {
+            "Series X with FSR Quality (avoid Native on 12 GB cards; keep Frame Generation at 2×)".to_owned()
+        }
     } else if want_texture == "default" {
         "Series S".to_owned()
     } else {
@@ -899,6 +923,7 @@ pub fn run_checks(
     root: &Path,
     console: &str,
     texture: &str,
+    upscaler: &str,
     upscaler_mode: &str,
     frame_generation: &str,
 ) -> Vec<Check> {
@@ -907,7 +932,16 @@ pub fn run_checks(
     let exe = &config.paths.larp_exe;
     let mut checks = vec![check_gpu(&facts)];
     checks.extend(check_driver(&facts));
-    checks.extend(check_preset(&facts, console, texture, upscaler_mode, frame_generation));
+    checks.extend(check_preset(
+        &facts,
+        console,
+        texture,
+        upscaler,
+        upscaler_mode,
+        frame_generation,
+        &config.launch.prepare_mode,
+        config.launch.lazy_pipelines,
+    ));
     checks.push(check_pagefile(&facts));
     if let Some(reason) = crate::cpu::incompatibility(exe) {
         checks.push(Check::new("cpu", "CPU", Status::Bad, reason));
@@ -1102,17 +1136,50 @@ mod tests {
 
     #[test]
     fn series_x_native_mismatches_on_12gb() {
-        assert!(preset_matches("series-x", "default", "series-x", "default", 12.0, "quality", "2x"));
-        assert!(!preset_matches("series-x", "default", "series-x", "default", 12.0, "native", ""));
-        assert!(preset_matches("series-x", "default", "series-x", "default", 12.0, "", "2x"));
-        assert!(preset_matches("series-x", "default", "series-x", "default", 16.0, "native", "2x"));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false
+        ));
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "native", "", "full", false
+        ));
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "fsr", "native", "2x", "full", false
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "off", "native", "2x", "full", false
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "", "2x", "full", false
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 16.0, "dlss", "native", "2x", "full", false
+        ));
     }
 
     #[test]
     fn series_x_high_fg_mismatches_on_12gb() {
-        assert!(!preset_matches("series-x", "default", "series-x", "default", 12.0, "quality", "3x"));
-        assert!(!preset_matches("series-x", "default", "series-x", "default", 12.0, "quality", "4x"));
-        assert!(preset_matches("series-x", "default", "series-x", "default", 16.0, "quality", "4x"));
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "3x", "full", false
+        ));
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "4x", "full", false
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 16.0, "dlss", "quality", "4x", "full", false
+        ));
+    }
+
+    #[test]
+    fn prepare_and_lazy_must_match_recommendation() {
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "fast", false
+        ));
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", true
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false
+        ));
     }
 
     #[test]
