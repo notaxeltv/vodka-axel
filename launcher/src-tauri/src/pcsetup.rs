@@ -778,6 +778,75 @@ fn hags_check(mode: Option<u32>) -> Check {
     }
 }
 
+/// `reg query` prints service Start as hex (`0x4`) or decimal (`2`).
+fn parse_service_start(raw: &str) -> Option<u32> {
+    let raw = raw.trim();
+    if let Some(hex) = raw.strip_prefix("0x").or_else(|| raw.strip_prefix("0X")) {
+        u32::from_str_radix(hex, 16).ok()
+    } else {
+        raw.parse().ok()
+    }
+}
+
+#[cfg(windows)]
+fn mmcss_start() -> Option<u32> {
+    parse_service_start(&reg_value(r"HKLM\SYSTEM\CurrentControlSet\Services\MMCSS", "Start")?)
+}
+
+#[cfg(windows)]
+fn mmcss_running() -> Option<bool> {
+    let text = run("sc.exe", &["query", "MMCSS"])?;
+    if text.contains("RUNNING") {
+        Some(true)
+    } else if text.contains("STOPPED") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+fn mmcss_check(start: Option<u32>, running: Option<bool>) -> Check {
+    let title = "MMCSS audio service";
+    if start == Some(4) {
+        return Check::new(
+            "mmcss",
+            title,
+            Status::Bad,
+            "Disabled. Windows MMCSS cannot boost the mixer — audio crackle is likely.",
+        )
+        .fix("Start MMCSS", true, false);
+    }
+    if running == Some(false) {
+        return Check::new(
+            "mmcss",
+            title,
+            Status::Warn,
+            "Stopped. Start it so the mixer can use Pro Audio priority.",
+        )
+        .fix("Start MMCSS", true, false);
+    }
+    if matches!(start, Some(2) | Some(3)) && running == Some(true) {
+        return Check::new(
+            "mmcss",
+            title,
+            Status::Ok,
+            "Running. The mixer can use Windows Pro Audio priority (less crackle).",
+        );
+    }
+    Check::new("mmcss", title, Status::Info, "Could not be checked.")
+}
+
+fn check_mmcss() -> Option<Check> {
+    #[cfg(windows)]
+    {
+        Some(mmcss_check(mmcss_start(), mmcss_running()))
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
 /// Files of the game dump whose absence the title asserts on.
 const GAME_FILES: &[(&str, &str)] = &[
     ("appdata0.rpf", "appdata0.rpf next to game_scarlett_master.exe"),
@@ -1101,6 +1170,7 @@ pub fn run_checks(
     }
     checks.extend(check_gpu_preference(&facts, exe));
     checks.extend(check_hags(&facts));
+    checks.extend(check_mmcss());
     checks.push(check_game_files(&config.paths.game_dir));
     checks.push(check_shader_replace(config, root));
     checks.push(check_controllers(&procs));
@@ -1136,6 +1206,10 @@ pub fn apply(id: &str, config: &Config, root: &Path) -> Result<String> {
                 "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers' -Name HwSchMode -Type DWord -Value 2",
             )?;
             Ok("Hardware-accelerated GPU scheduling turned on. Restart Windows to apply it.".into())
+        }
+        "mmcss" => {
+            elevated_powershell("Set-Service MMCSS -StartupType Automatic; Start-Service MMCSS")?;
+            Ok("MMCSS set to Automatic and started.".into())
         }
         "nvprofile" => {
             if let Some(reason) = crate::cpu::incompatibility(exe) {
@@ -1520,6 +1594,28 @@ mod tests {
             assert_eq!((unknown.status, unknown.fix), (Status::Info, None));
             assert!(!unknown.admin && !unknown.reboot);
         }
+    }
+
+    #[test]
+    fn mmcss_offers_a_fix_when_disabled_or_stopped() {
+        assert_eq!(parse_service_start("0x4"), Some(4));
+        assert_eq!(parse_service_start("2"), Some(2));
+        assert_eq!(parse_service_start(" 0x2 "), Some(2));
+        let disabled = mmcss_check(Some(4), Some(false));
+        assert_eq!(disabled.status, Status::Bad);
+        assert_eq!(disabled.fix, Some("Start MMCSS"));
+        assert!(disabled.admin && !disabled.reboot);
+        assert_eq!(disabled.title, "MMCSS audio service");
+        let stopped = mmcss_check(Some(2), Some(false));
+        assert_eq!((stopped.status, stopped.fix), (Status::Warn, Some("Start MMCSS")));
+        assert!(stopped.admin && !stopped.reboot);
+        let auto = mmcss_check(Some(2), Some(true));
+        assert_eq!((auto.status, auto.fix), (Status::Ok, None));
+        let manual = mmcss_check(Some(3), Some(true));
+        assert_eq!((manual.status, manual.fix), (Status::Ok, None));
+        let unknown = mmcss_check(None, None);
+        assert_eq!((unknown.status, unknown.fix), (Status::Info, None));
+        assert!(!unknown.admin && !unknown.reboot);
     }
 
     #[test]

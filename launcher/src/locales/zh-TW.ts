@@ -1394,4 +1394,11 @@ export default {
   "Open Mods": "開啟模組",
   "An extra mods folder is in use. ASI/DLL mods can crash Play (0xC0000005). Turn off native mods to test a clean launch.": "正在使用額外的模組資料夾。ASI/DLL 模組可能導致 Play 當機（0xC0000005）。關閉原生模組以測試乾淨啟動。",
   "Native ASI/DLL mods are loaded. If Play crashes in game code, turn them off and try again.": "已載入原生 ASI/DLL 模組。如果 Play 在遊戲程式碼中當機，請關閉後再試。",
+  "MMCSS audio service": "MMCSS 音訊服務",
+  "Start MMCSS": "啟動 MMCSS",
+  "Disabled. Windows MMCSS cannot boost the mixer — audio crackle is likely.": "已停用。Windows MMCSS 無法提升混音器 — 音訊很可能出現爆音。",
+  "Stopped. Start it so the mixer can use Pro Audio priority.": "已停止。請啟動它，以便混音器使用 Pro Audio 優先順序。",
+  "Running. The mixer can use Windows Pro Audio priority (less crackle).": "正在執行。混音器可以使用 Windows Pro Audio 優先順序（減少爆音）。",
+  "MMCSS set to Automatic and started.": "已將 MMCSS 設為自動並啟動。",
+  "Windows MMCSS is stopped or disabled. The mixer cannot use Pro Audio priority — audio crackle is likely.": "Windows MMCSS 已停止或停用。混音器無法使用 Pro Audio 優先順序 — 音訊很可能出現爆音。",
 } satisfies Record<string, string>

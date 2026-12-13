@@ -471,6 +471,20 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.ok(rpfRestore.actions.some(a => a.action === 'notice-open-mods'))
   assert.ok(!rpfRestore.actions.some(a => a.action === 'disable-native-mods'))
   state.config.launch.disableNativeMods = false
+  state.setupChecks = [{ id: 'mmcss', fix: true, detail: 'Stopped. Start it so the mixer can use Pro Audio priority.' }]
+  const mmcss = state.refineFailureNotice({
+    message: 'Play: audio crackle on the mixer.',
+    startupError: null,
+  })
+  assert.equal(mmcss.actions[0].action, 'setup-mmcss')
+  assert.equal(mmcss.actions[0].primary, true)
+  state.setupChecks = []
+  const mmcssUnchecked = state.refineFailureNotice({
+    message: 'audio crackle after 10 minutes',
+    startupError: null,
+  })
+  assert.equal(mmcssUnchecked.actions[0].action, 'notice-open-setup')
+  assert.equal(mmcssUnchecked.actions[0].primary, true)
   state.setupChecks = []
   state.config.launch.console = 'series-x'
   state.settingValue = () => 'off'

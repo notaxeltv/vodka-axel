@@ -1366,4 +1366,11 @@ export default {
   "Open Mods": "모드 열기",
   "An extra mods folder is in use. ASI/DLL mods can crash Play (0xC0000005). Turn off native mods to test a clean launch.": "추가 모드 폴더가 사용 중입니다. ASI/DLL 모드는 Play를 충돌시킬 수 있습니다(0xC0000005). 깨끗한 실행을 시험하려면 네이티브 모드를 끄세요.",
   "Native ASI/DLL mods are loaded. If Play crashes in game code, turn them off and try again.": "네이티브 ASI/DLL 모드가 로드되어 있습니다. Play가 게임 코드에서 충돌하면 끄고 다시 시도하세요.",
+  "MMCSS audio service": "MMCSS 오디오 서비스",
+  "Start MMCSS": "MMCSS 시작",
+  "Disabled. Windows MMCSS cannot boost the mixer — audio crackle is likely.": "사용 안 함. Windows MMCSS가 믹서를 가속할 수 없어 오디오 잡음이 날 수 있습니다.",
+  "Stopped. Start it so the mixer can use Pro Audio priority.": "중지됨. 믹서가 Pro Audio 우선 순위를 쓰도록 시작하세요.",
+  "Running. The mixer can use Windows Pro Audio priority (less crackle).": "실행 중. 믹서가 Windows Pro Audio 우선 순위를 사용할 수 있습니다(잡음 감소).",
+  "MMCSS set to Automatic and started.": "MMCSS를 자동으로 설정하고 시작했습니다.",
+  "Windows MMCSS is stopped or disabled. The mixer cannot use Pro Audio priority — audio crackle is likely.": "Windows MMCSS가 중지되었거나 사용되지 않습니다. 믹서가 Pro Audio 우선 순위를 쓸 수 없어 오디오 잡음이 날 수 있습니다.",
 } satisfies Record<string, string>

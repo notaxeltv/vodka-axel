@@ -1153,4 +1153,11 @@ export default {
   "Open Mods": "Otwórz Mody",
   "An extra mods folder is in use. ASI/DLL mods can crash Play (0xC0000005). Turn off native mods to test a clean launch.": "Używany jest dodatkowy folder modów. Mody ASI/DLL mogą zawiesić Play (0xC0000005). Wyłącz mody natywne, aby przetestować czysty start.",
   "Native ASI/DLL mods are loaded. If Play crashes in game code, turn them off and try again.": "Załadowane są natywne mody ASI/DLL. Jeśli Play padnie w kodzie gry, wyłącz je i spróbuj ponownie.",
+  "MMCSS audio service": "Usługa audio MMCSS",
+  "Start MMCSS": "Uruchom MMCSS",
+  "Disabled. Windows MMCSS cannot boost the mixer — audio crackle is likely.": "Wyłączona. Windows MMCSS nie może przyspieszyć miksera — trzaski dźwięku są prawdopodobne.",
+  "Stopped. Start it so the mixer can use Pro Audio priority.": "Zatrzymana. Uruchom ją, aby mikser mógł używać priorytetu Pro Audio.",
+  "Running. The mixer can use Windows Pro Audio priority (less crackle).": "Działa. Mikser może używać priorytetu Windows Pro Audio (mniej trzasków).",
+  "MMCSS set to Automatic and started.": "Ustawiono MMCSS na Automatyczny i uruchomiono.",
+  "Windows MMCSS is stopped or disabled. The mixer cannot use Pro Audio priority — audio crackle is likely.": "Windows MMCSS jest zatrzymany lub wyłączony. Mikser nie może używać priorytetu Pro Audio — trzaski dźwięku są prawdopodobne.",
 } satisfies Record<string, string>

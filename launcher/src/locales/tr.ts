@@ -1153,4 +1153,11 @@ export default {
   "Open Mods": "Modları aç",
   "An extra mods folder is in use. ASI/DLL mods can crash Play (0xC0000005). Turn off native mods to test a clean launch.": "Ek bir mod klasörü kullanılıyor. ASI/DLL modları Play’i çökertebilir (0xC0000005). Temiz bir başlatmayı denemek için yerel modları kapatın.",
   "Native ASI/DLL mods are loaded. If Play crashes in game code, turn them off and try again.": "Yerel ASI/DLL modları yüklü. Play oyun kodunda çökerse bunları kapatıp yeniden deneyin.",
+  "MMCSS audio service": "MMCSS ses hizmeti",
+  "Start MMCSS": "MMCSS’yi başlat",
+  "Disabled. Windows MMCSS cannot boost the mixer — audio crackle is likely.": "Devre dışı. Windows MMCSS karıştırıcıyı hızlandıramaz — ses çatırdaması olası.",
+  "Stopped. Start it so the mixer can use Pro Audio priority.": "Durdurulmuş. Karıştırıcının Pro Audio önceliğini kullanması için başlatın.",
+  "Running. The mixer can use Windows Pro Audio priority (less crackle).": "Çalışıyor. Karıştırıcı Windows Pro Audio önceliğini kullanabilir (daha az çatırtı).",
+  "MMCSS set to Automatic and started.": "MMCSS Otomatik olarak ayarlandı ve başlatıldı.",
+  "Windows MMCSS is stopped or disabled. The mixer cannot use Pro Audio priority — audio crackle is likely.": "Windows MMCSS durdurulmuş veya devre dışı. Karıştırıcı Pro Audio önceliğini kullanamıyor — ses çatırdaması olası.",
 } satisfies Record<string, string>

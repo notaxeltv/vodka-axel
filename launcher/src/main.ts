@@ -634,6 +634,26 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       actions: [{ label: 'Open Runtimes', action: 'notice-open-runtimes', primary: true }, logs],
     }
   }
+  if (/audio crackl|MMCSS/i.test(raw)) {
+    const mmcss = setupChecks.find(c => c.id === 'mmcss')
+    if (mmcss?.fix) {
+      return {
+        text: raw,
+        actions: [
+          { label: t('Start MMCSS'), action: 'setup-mmcss', primary: true },
+          { label: t('Open PC Setup'), action: 'notice-open-setup' },
+          logs,
+        ],
+      }
+    }
+    return {
+      text: raw,
+      actions: [
+        { label: t('Open PC Setup'), action: 'notice-open-setup', primary: true },
+        logs,
+      ],
+    }
+  }
   if (/inside game code/i.test(raw) || /restore unmodified.*\.rpf/i.test(raw)) {
     const crashActions: NoticeAction[] = [
       { label: t('Turn off Frame Generation'), action: 'disable-frame-generation', primary: true },
@@ -1581,6 +1601,27 @@ function renderNvprofileBannerOnPlay(): string {
     </div>`
 }
 
+function renderMmcssBannerOnPlay(): string {
+  const check = setupChecks.find(c => c.id === 'mmcss')
+  if (!check?.fix || (check.status !== 'warn' && check.status !== 'bad')) return ''
+  const sub = check.detail
+    ? backendText(check.detail)
+    : t('Windows MMCSS is stopped or disabled. The mixer cannot use Pro Audio priority — audio crackle is likely.')
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx(check.title)}</strong>
+          <span class="mfg-inline-sub">${esc(sub)}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="setup-mmcss">${tx('Start MMCSS')}</button>
+      </div>
+    </div>`
+}
+
 function renderHagsBannerOnPlay(): string {
   if (!isNvidiaGpu()) return ''
   const check = setupChecks.find(c => c.id === 'hags')
@@ -2041,6 +2082,7 @@ function renderQuickGraphicsInner(): string {
     ${renderCpuBannerOnPlay()}
     ${renderPagefileBannerOnPlay()}
     ${renderMemoryBannerOnPlay()}
+    ${renderMmcssBannerOnPlay()}
     ${renderHagsBannerOnPlay()}
     ${renderNvidiaDriverBannerOnPlay()}
     ${renderNvprofileBannerOnPlay()}
@@ -5146,6 +5188,14 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
         const ok = await applySetupFix('hags')
         await refreshSetup()
         setNotice(setupResults.hags, !ok)
+        if (ok) updateQuickGraphics()
+      }
+      break
+    case 'setup-mmcss':
+      if (setupChecks.some(c => c.id === 'mmcss' && c.fix)) {
+        const ok = await applySetupFix('mmcss')
+        await refreshSetup()
+        setNotice(setupResults.mmcss, !ok)
         if (ok) updateQuickGraphics()
       }
       break
