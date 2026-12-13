@@ -620,6 +620,7 @@ export default {
   "Open Runtimes": "Bileşenleri aç",
   "Open folder": "Klasörü aç",
   "Open shader cache": "Shader önbelleğini aç",
+  "Open images cache": "Görüntü önbelleğini aç",
   "Open {0}": "{0} öğesini aç",
   "Opens phone / navigates up.": "Telefonu açar veya menüde yukarı gider.",
   "Opens the game pause menu and map.": "Duraklatma menüsünü ve haritayı açar.",

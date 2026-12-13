@@ -346,6 +346,14 @@ fn is_managed_larp_env(upper_name: &str) -> bool {
             .any(|key| key.eq_ignore_ascii_case(upper_name))
 }
 
+/// Launcher default is `hardware`; a user-set `LARP_RT` in the environment wins (#1570).
+fn resolve_larp_rt(user: Option<std::ffi::OsString>) -> String {
+    user.and_then(|raw| raw.into_string().ok())
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "hardware".into())
+}
+
 const NATIVE_MODS_OVERRIDE: &str = "LARP_NO_MODS";
 
 fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> {
@@ -534,7 +542,7 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     }
 
     child
-        .env("LARP_RT", "hardware")
+        .env("LARP_RT", resolve_larp_rt(std::env::var_os("LARP_RT")))
         .env(
             "LARP_SUBRENDER_WORKERS",
             launch.subrender_workers.to_string(),
@@ -2485,6 +2493,15 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn resolve_larp_rt_keeps_user_override() {
+        assert_eq!(resolve_larp_rt(None), "hardware");
+        assert_eq!(resolve_larp_rt(Some("".into())), "hardware");
+        assert_eq!(resolve_larp_rt(Some("  ".into())), "hardware");
+        assert_eq!(resolve_larp_rt(Some("off".into())), "off");
+        assert_eq!(resolve_larp_rt(Some("hardware".into())), "hardware");
     }
 
     #[test]

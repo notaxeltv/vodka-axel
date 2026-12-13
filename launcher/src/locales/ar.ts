@@ -620,6 +620,7 @@ export default {
   "Open Runtimes": "فتح مكونات التشغيل",
   "Open folder": "فتح المجلد",
   "Open shader cache": "فتح مجلد التخزين المؤقت للمظللات",
+  "Open images cache": "فتح مجلد ذاكرة التخزين المؤقت للصور",
   "Open {0}": "فتح {0}",
   "Opens phone / navigates up.": "يفتح الهاتف أو ينتقل لأعلى.",
   "Opens the game pause menu and map.": "يفتح قائمة الإيقاف المؤقت والخريطة.",

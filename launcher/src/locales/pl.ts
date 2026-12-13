@@ -266,6 +266,7 @@ export default {
   "No native mods found.": "Nie znaleziono modów natywnych.",
   "Only add mods you trust. Copy .dll or .asi files directly into the mods folder.": "Dodawaj tylko zaufane mody. Skopiuj pliki .dll lub .asi bezpośrednio do folderu z modami.",
   "Open shader cache": "Otwórz pamięć podręczną shaderów",
+  "Open images cache": "Otwórz pamięć podręczną obrazów",
   "Optional. Mods here load first.": "Opcjonalnie. Mody z tego folderu wczytują się jako pierwsze.",
   "Other downloads": "Inne pliki do pobrania",
   "Performance overlay size": "Rozmiar nakładki wydajności",

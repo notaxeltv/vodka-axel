@@ -266,6 +266,7 @@ export default {
   "No native mods found.": "Keine nativen Mods gefunden.",
   "Only add mods you trust. Copy .dll or .asi files directly into the mods folder.": "Füge nur Mods hinzu, denen du vertraust. Kopiere .dll- oder .asi-Dateien direkt in den Mod-Ordner.",
   "Open shader cache": "Shader-Cache öffnen",
+  "Open images cache": "Bilder-Cache öffnen",
   "Optional. Mods here load first.": "Optional. Mods aus diesem Ordner werden zuerst geladen.",
   "Other downloads": "Weitere Downloads",
   "Performance overlay size": "Größe des Leistungs-Overlays",

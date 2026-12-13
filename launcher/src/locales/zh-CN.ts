@@ -697,6 +697,7 @@ export default {
   "Open Runtimes": "打开运行库",
   "Open folder": "打开文件夹",
   "Open shader cache": "打开着色器缓存文件夹",
+  "Open images cache": "打开图片缓存文件夹",
   "Open {0}": "打开{0}",
   "Opens phone / navigates up.": "打开手机或向上导航。",
   "Opens the game pause menu and map.": "打开暂停菜单和地图。",

@@ -716,6 +716,7 @@ export default {
   "Open Runtimes": "開啟執行環境",
   "Open folder": "開啟資料夾",
   "Open shader cache": "開啟著色器快取資料夾",
+  "Open images cache": "開啟圖片快取資料夾",
   "Open {0}": "開啟{0}",
   "Opens phone / navigates up.": "開啟手機或向上導航。",
   "Opens the game pause menu and map.": "開啟暫停選單和地圖。",

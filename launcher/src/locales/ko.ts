@@ -705,6 +705,7 @@ export default {
   "Open Runtimes": "런타임 열기",
   "Open folder": "폴더 열기",
   "Open shader cache": "셰이더 캐시 폴더 열기",
+  "Open images cache": "이미지 캐시 폴더 열기",
   "Open {0}": "{0} 열기",
   "Opens phone / navigates up.": "휴대폰 열기 및 위로 이동.",
   "Opens the game pause menu and map.": "게임 일시 정지 메뉴와 지도를 엽니다.",

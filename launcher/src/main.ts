@@ -544,7 +544,11 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
   if (/os error 998/i.test(raw)) {
     return {
       text: raw,
-      actions: [{ label: t('Open shader cache'), action: 'open-cache', primary: true }, logs],
+      actions: [
+        { label: t('Open images cache'), action: 'open-images-cache', primary: true },
+        { label: t('Open PC Setup'), action: 'notice-open-setup' },
+        logs,
+      ],
     }
   }
   if (/Heap corruption \(0xC0000374\)/i.test(raw)) {
@@ -4563,7 +4567,8 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       appendConsoleLines([], true)
       setNotice()
       break
-    case 'open-cache': {
+    case 'open-cache':
+    case 'open-images-cache': {
       if (updateInstalling) return
       const revision = updateRevision
       if (cacheEdit && !cacheEdit.saved) void changePath('cacheDir', cacheEdit.value.trim())
@@ -4580,7 +4585,17 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
         if (cacheEdit || revision !== updateRevision || updateInstalling) return
       }
       if (triggerBtn?.isConnected === false) return
-      await invoke<void>('open_cache', { path: config.paths.cacheDir })
+      if (name === 'open-images-cache') {
+        const base = config.paths.cacheDir.replace(/[\\/]+$/, '')
+        const sep = base.includes('\\') ? '\\' : '/'
+        try {
+          await invoke<void>('open_cache', { path: `${base}${sep}images` })
+        } catch {
+          await invoke<void>('open_cache', { path: config.paths.cacheDir })
+        }
+      } else {
+        await invoke<void>('open_cache', { path: config.paths.cacheDir })
+      }
       break
     }
     case 'open-logs':

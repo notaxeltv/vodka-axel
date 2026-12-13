@@ -727,6 +727,7 @@ export default {
   "Open Runtimes": "Открыть компоненты",
   "Open folder": "Открыть папку",
   "Open shader cache": "Открыть папку кэша шейдеров",
+  "Open images cache": "Открыть папку кэша изображений",
   "Open {0}": "Открыть «{0}»",
   "Opens phone / navigates up.": "Открывает телефон или перемещает выбор вверх.",
   "Opens the game pause menu and map.": "Открывает паузу и карту игры.",
