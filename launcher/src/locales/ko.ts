@@ -338,6 +338,8 @@ export default {
   "Native input": "네이티브",
   "Auto keeps your input overrides. Try SDL if your controller does not respond.": "자동 모드에서는 사용자 지정 입력 설정이 유지됩니다. 컨트롤러가 반응하지 않으면 SDL을 사용해 보세요.",
   "Other controllers pause while a PlayStation controller is connected.": "PlayStation 컨트롤러가 연결되어 있는 동안에는 다른 컨트롤러의 입력이 일시 중지됩니다.",
+  "Keyboard and mouse: SDL PlayStation input can register each press twice (including in the gym). Use Auto or Native if you play with KBM.": "키보드·마우스: SDL PlayStation 입력은 각 입력을 두 번 등록할 수 있습니다(체육관 포함). 키보드·마우스로 플레이하면 자동 또는 네이티브를 사용하세요.",
+  "Switch to Auto": "자동으로 전환",
   "SDL requires SDL3.dll. Trigger and light bar settings are saved for Auto or Native. USB haptics remain available.": "SDL을 사용하려면 SDL3.dll이 필요합니다. 트리거와 라이트 바 설정은 자동 또는 네이티브 모드를 위해 저장됩니다. USB 햅틱은 계속 사용할 수 있습니다.",
   "Check SDL3.dll in Runtimes or in your custom SDL folder.": "런타임 또는 사용자 지정 SDL 폴더에서 SDL3.dll을 확인하세요.",
   "SDL": "SDL",

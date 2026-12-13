@@ -342,6 +342,8 @@ export default {
   "Native input": "原生",
   "Auto keeps your input overrides. Try SDL if your controller does not respond.": "自動模式會保留自訂輸入設定。如果控制器沒有反應，請試試 SDL。",
   "Other controllers pause while a PlayStation controller is connected.": "連接 PlayStation 控制器時，其他控制器的輸入會暫停。",
+  "Keyboard and mouse: SDL PlayStation input can register each press twice (including in the gym). Use Auto or Native if you play with KBM.": "鍵鼠遊玩時，SDL PlayStation 輸入可能會將每次按鍵登記兩次（健身小遊戲亦然）。若使用鍵鼠，請改用「自動」或「原生」。",
+  "Switch to Auto": "切換到自動",
   "SDL requires SDL3.dll. Trigger and light bar settings are saved for Auto or Native. USB haptics remain available.": "SDL 需要 SDL3.dll。扳機和光條設定會保留，切換到自動或原生模式後即可再次使用。USB 觸覺回饋仍可使用。",
   "Check SDL3.dll in Runtimes or in your custom SDL folder.": "請在「執行環境」或自訂 SDL 資料夾中檢查 SDL3.dll。",
   "SDL": "SDL",

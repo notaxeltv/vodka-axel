@@ -332,6 +332,8 @@ export default {
   "Native input": "Nativo",
   "Auto keeps your input overrides. Try SDL if your controller does not respond.": "Auto mantiene le impostazioni di input personalizzate. Prova SDL se il controller non risponde.",
   "Other controllers pause while a PlayStation controller is connected.": "Gli altri controller sono in pausa mentre è collegato un controller PlayStation.",
+  "Keyboard and mouse: SDL PlayStation input can register each press twice (including in the gym). Use Auto or Native if you play with KBM.": "Tastiera e mouse: l’input PlayStation SDL può registrare ogni pressione due volte (anche in palestra). Usa Auto o Nativo se giochi con tastiera e mouse.",
+  "Switch to Auto": "Passa ad Auto",
   "SDL requires SDL3.dll. Trigger and light bar settings are saved for Auto or Native. USB haptics remain available.": "SDL richiede SDL3.dll. Le impostazioni dei grilletti e della barra luminosa restano salvate per Auto e Nativo. Il feedback aptico via USB rimane disponibile.",
   "Check SDL3.dll in Runtimes or in your custom SDL folder.": "Controlla SDL3.dll in Runtime o nella cartella SDL personalizzata.",
   "SDL": "SDL",

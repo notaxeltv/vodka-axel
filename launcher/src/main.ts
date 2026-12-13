@@ -1817,6 +1817,8 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
   }
   if (field.key === 'dsInput' && val === 'sdl') {
     desc = t('SDL requires SDL3.dll. Trigger and light bar settings are saved for Auto or Native. USB haptics remain available.')
+    desc += ' ' + t('Keyboard and mouse: SDL PlayStation input can register each press twice (including in the gym). Use Auto or Native if you play with KBM.')
+    extraAction = `<button type="button" class="btn sm" data-action="ds-input-auto"><span>${tx('Switch to Auto')}</span></button>`
     // Runtime checks cover the executable folder only. A custom LARP_SDL_PATH
     // can still work, and a missing license alone does not prevent SDL loading.
     const sdl = runtimesChecked && packages.find(pkg => pkg.id === 'sdl')
@@ -1879,7 +1881,7 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
           ${field.choices.map(([v, l]) => `<option value="${esc(v)}"${String(val) === v ? ' selected' : ''}>${esc(launchChoiceLabel(l))}</option>`).join('')}
         </select>
         <span class="select-chevron">${icons.chevron}</span>
-      </div>`
+      </div>${extraAction}`
   } else if (field.control === 'toggle') {
     controlHtml = extraAction + renderSwitch('option', field.key, field.label, Boolean(val), dim.disabled)
   } else {
@@ -4513,6 +4515,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       break
     case 'disable-dlss-int8':
       await setLaunchOptionValue('dlssInt8', 'off')
+      break
+    case 'ds-input-auto':
+      await setLaunchOptionValue('dsInput', 'auto')
       break
     case 'play-anyway':
       presetDriftLaunchHinted = true

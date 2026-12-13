@@ -305,6 +305,8 @@ export default {
   "Native input": "Yerel",
   "Auto keeps your input overrides. Try SDL if your controller does not respond.": "Otomatik mod özel giriş ayarlarınızı korur. Kontrol cihazınız yanıt vermiyorsa SDL’yi deneyin.",
   "Other controllers pause while a PlayStation controller is connected.": "PlayStation kontrol cihazı bağlıyken diğer kontrol cihazlarının girişi duraklatılır.",
+  "Keyboard and mouse: SDL PlayStation input can register each press twice (including in the gym). Use Auto or Native if you play with KBM.": "Klavye ve fare: SDL PlayStation girişi her basışı iki kez kaydedebilir (spor salonu dahil). KBM ile oynuyorsanız Otomatik veya Yerel kullanın.",
+  "Switch to Auto": "Otomatiğe geç",
   "SDL requires SDL3.dll. Trigger and light bar settings are saved for Auto or Native. USB haptics remain available.": "SDL için SDL3.dll gerekir. Tetik ve ışık çubuğu ayarları Otomatik ve Yerel modları için saklanır. USB üzerinden dokunsal geri bildirim kullanılabilir.",
   "Check SDL3.dll in Runtimes or in your custom SDL folder.": "Bileşenler bölümünde veya özel SDL klasörünüzde SDL3.dll dosyasını kontrol edin.",
   "SDL": "SDL",
