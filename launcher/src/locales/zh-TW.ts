@@ -1417,4 +1417,5 @@ export default {
   "Frame Generation without NVIDIA Reflex adds latency. Turn Reflex On (or Boost).": "開啟影格生成卻關閉 NVIDIA Reflex 會增加延遲。請打開 Reflex（或 Boost）。",
   "Turn on NVIDIA Reflex": "開啟 NVIDIA Reflex",
   "NVIDIA Reflex On": "NVIDIA Reflex 已開啟",
+  "Set Rendering threads to 8": "將算繪執行緒數設為 8",
 } satisfies Record<string, string>

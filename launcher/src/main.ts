@@ -2025,6 +2025,29 @@ function renderPrepareBannerOnPlay(): string {
     </div>`
 }
 
+function highCoreSubrenderIsLow(): boolean {
+  return (hardware?.logicalCores ?? 0) >= 16 && config.launch.subrenderWorkers < 8
+}
+
+function renderSubrenderBannerOnPlay(): string {
+  if (!highCoreSubrenderIsLow()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Rendering threads')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'CPU threads used for rendering. Use 8 on 16-core and larger CPUs (e.g. Ryzen 9 5950X).',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="set-subrender-8">${tx('Set Rendering threads to 8')}</button>
+      </div>
+    </div>`
+}
+
 function renderInt8FgBannerOnPlay(): string {
   if (!midVramInt8FgIsRisky()) return ''
   return `
@@ -2454,6 +2477,7 @@ function renderQuickGraphicsInner(): string {
     ${renderAmdGpuBannerOnPlay()}
     ${renderOverlayRemapperBannerOnPlay()}
     ${renderPrepareBannerOnPlay()}
+    ${renderSubrenderBannerOnPlay()}
     ${renderInt8FgBannerOnPlay()}
     ${renderRayReconstructionBannerOnPlay()}
     ${renderUltrawideBannerOnPlay()}
@@ -2701,6 +2725,9 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
   }
   if (field.key === 'gpuCrashDiagnostics' && val !== true) {
     extraAction = `<button type="button" class="btn sm" data-action="enable-gpu-crash-diagnostics"><span>${tx('Turn on GPU crash details')}</span></button>`
+  }
+  if (field.key === 'subrenderWorkers' && highCoreSubrenderIsLow()) {
+    extraAction = `<button type="button" class="btn sm" data-action="set-subrender-8"><span>${tx('Set Rendering threads to 8')}</span></button>`
   }
   if (field.key === 'dlssInt8' && midVramInt8FgIsRisky()) {
     extraAction = `<button type="button" class="btn sm" data-action="disable-dlss-int8"><span>${tx('Turn off DLSS INT8')}</span></button>`
@@ -5406,6 +5433,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     }
     case 'prepare-full':
       await applyPrepareFull()
+      break
+    case 'set-subrender-8':
+      await setLaunchOptionValue('subrenderWorkers', 8)
       break
     case 'enable-gpu-crash-diagnostics':
       await setLaunchOptionValue('gpuCrashDiagnostics', true)

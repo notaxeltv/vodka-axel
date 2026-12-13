@@ -1389,4 +1389,5 @@ export default {
   "Frame Generation without NVIDIA Reflex adds latency. Turn Reflex On (or Boost).": "NVIDIA Reflex 없이 프레임 생성을 쓰면 지연이 늘어납니다. Reflex(또는 Boost)를 켜세요.",
   "Turn on NVIDIA Reflex": "NVIDIA Reflex 켜기",
   "NVIDIA Reflex On": "NVIDIA Reflex 켜짐",
+  "Set Rendering threads to 8": "렌더링 스레드를 8로 설정",
 } satisfies Record<string, string>

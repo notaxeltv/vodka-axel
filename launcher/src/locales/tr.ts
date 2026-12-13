@@ -1176,4 +1176,5 @@ export default {
   "Frame Generation without NVIDIA Reflex adds latency. Turn Reflex On (or Boost).": "NVIDIA Reflex olmadan kare üretimi gecikmeyi artırır. Reflex’i (veya Boost’u) açın.",
   "Turn on NVIDIA Reflex": "NVIDIA Reflex’i aç",
   "NVIDIA Reflex On": "NVIDIA Reflex açık",
+  "Set Rendering threads to 8": "Görüntü işleme iş parçacıklarını 8 yap",
 } satisfies Record<string, string>
