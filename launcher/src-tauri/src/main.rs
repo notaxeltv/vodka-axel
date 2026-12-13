@@ -302,6 +302,7 @@ const COMMUNITY_LINKS: &[(&str, &str)] = &[
     ("larpcity-releases", "https://github.com/larpcity/larp/releases"),
     ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),
     ("amd-driver", "https://www.amd.com/en/support/download/drivers.html"),
+    ("windows-security", "ms-settings:windowsdefender"),
 ];
 
 /// The folder `vodka.exe` runs from (its runtimes, the MFG ini), or the

@@ -550,6 +550,7 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       text: raw,
       actions: [
         { label: t('Open images cache'), action: 'open-images-cache', primary: true },
+        { label: t('Open Windows Security'), action: 'open-windows-security' },
         { label: t('Open PC Setup'), action: 'notice-open-setup' },
         logs,
       ],
@@ -1766,6 +1767,23 @@ function renderGpuPreferenceBannerOnPlay(): string {
     </div>`
 }
 
+function renderDualSenseBannerOnPlay(): string {
+  if (config.launch.dsInput !== 'native') return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('PlayStation input')}</strong>
+          <span class="mfg-inline-sub">${tx('Native PlayStation input pauses other pads while a DualSense is connected. Adaptive triggers need Native or Auto, USB, and Steam Input off for VODKA.')}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="ds-input-auto">${tx('Switch to Auto')}</button>
+      </div>
+    </div>`
+}
+
 function renderOverlayRemapperBannerOnPlay(): string {
   const detailParts: string[] = []
   let overlayWarn = false
@@ -1932,6 +1950,7 @@ function renderQuickGraphicsInner(): string {
     ${renderNvprofileBannerOnPlay()}
     ${renderGpuPreferenceBannerOnPlay()}
     ${renderOverlayRemapperBannerOnPlay()}
+    ${renderDualSenseBannerOnPlay()}
     ${renderMfgBannerOnPlay()}`
 }
 
@@ -2149,6 +2168,7 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
 
   if (field.key === 'dsInput' && val === 'native') {
     desc = t('Other controllers pause while a PlayStation controller is connected.')
+    extraAction = `<button type="button" class="btn sm" data-action="ds-input-auto"><span>${tx('Switch to Auto')}</span></button>`
   }
   if (field.key === 'dsInput' && val === 'sdl') {
     desc = t('SDL requires SDL3.dll. Trigger and light bar settings are saved for Auto or Native. USB haptics remain available.')
@@ -4870,6 +4890,11 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       break
     case 'ds-input-auto':
       await setLaunchOptionValue('dsInput', 'auto')
+      updateQuickGraphics()
+      break
+    case 'open-windows-security':
+      await invoke<void>('open_link', { name: 'windows-security' })
+      setNotice(t('Opened Windows Security — allow vodka.exe if Defender quarantined it, then try Play again.'))
       break
     case 'play-anyway':
       presetDriftLaunchHinted = true

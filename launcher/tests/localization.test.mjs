@@ -425,6 +425,7 @@ test('startup recovery renders localized notices and opens only the relevant des
   const av = state.refineFailureNotice({ message: avMessage, startupError: null })
   assert.equal(av.actions[0].action, 'open-images-cache')
   assert.equal(av.actions[0].primary, true)
+  assert.equal(av.actions[1].action, 'open-windows-security')
   await setLanguage('en', null)
   state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
   const llvmMessage =
