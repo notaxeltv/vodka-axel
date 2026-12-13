@@ -2429,10 +2429,10 @@ function renderFirstRunSetup(): string {
           ? `<div class="callout" role="note">
               <div class="callout-body">
                 <span class="callout-icon">${icons.spark}</span>
-                <p class="callout-text">${tx('Recommended for ~12 GB NVIDIA (e.g. RTX 3080): Series X · DLSS Quality + FG 2× + Reflex.')}</p>
+                <p class="callout-text">${tx('Recommended for ~12 GB NVIDIA (e.g. RTX 3080): Series X · DLSS Quality + FG 2× + Reflex · MFG/RR/INT8/async Off.')}</p>
               </div>
               <div class="callout-actions">
-                <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx('Apply Series X · DLSS Quality + FG 2× + Reflex')}</button>
+                <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx('Apply Series X · DLSS Quality + FG 2× + Reflex · MFG/RR/INT8/async Off')}</button>
               </div>
             </div>`
           : ''
@@ -2480,7 +2480,8 @@ function renderMfgBannerOnPlay(): string {
 
   if (stack.streamlineReady && stack.mfgReady) {
     const enabled = config.launch.useMfgUnlocker
-    if (midVramMfgIsRisky()) {
+    // Play copy is FG-specific; Settings extraAction / helper treat any mid-VRAM MFG On as risky (match Apply).
+    if (midVramMfgIsRisky() && usingDlssFg) {
       return `
       <div class="mfg-inline-bar is-missing">
         <div class="mfg-inline-info">
@@ -3032,7 +3033,7 @@ function renderMidVram4kBannerOnPlay(): string {
         <span>
           <strong>${tx('Resolution')}</strong>
           <span class="mfg-inline-sub">${tx(
-            '~12 GB Series X (e.g. RTX 3080): DLSS Quality + FG 2× + Reflex; prefer 1440p.',
+            '~12 GB Series X (e.g. RTX 3080): DLSS Quality + FG 2× + Reflex · MFG/RR/INT8/async Off; prefer 1440p.',
           )}</span>
         </span>
       </div>
@@ -3550,7 +3551,7 @@ function renderPresetDriftBannerOnPlay(): string {
         <span class="dot warn"></span>
         <span>
           <strong>${tx('Graphics not tuned for this PC')}</strong>
-          <span class="mfg-inline-sub">${tx('Apply the recommended Series profile, fix mid-VRAM Native/FG 3×–4×, and set Prepare Shaders Full.')}</span>
+          <span class="mfg-inline-sub">${tx('Apply the recommended Series profile, fix mid-VRAM Native/FG 3×–4×/MFG/RR/INT8/async/4K, and set Prepare Shaders Full.')}</span>
         </span>
       </div>
       <div class="mfg-inline-actions">
@@ -3583,7 +3584,7 @@ function renderQuickGraphicsInner(): string {
           ? isLaptopGpu()
             ? t('Laptop GPUs share TGP with the display — prefer Series S or Quality upscaling if thermals or battery suffer.')
             : isNvidiaGpu() && isMidVramDesktop(vramGiB())
-              ? t('~12 GB Series X (e.g. RTX 3080): DLSS Quality + FG 2× + Reflex; prefer 1440p.')
+              ? t('~12 GB Series X (e.g. RTX 3080): DLSS Quality + FG 2× + Reflex · MFG/RR/INT8/async Off; prefer 1440p.')
               : isNvidiaGpu()
                 ? t('~10 GB+ VRAM: Series X with DLSS Quality is the usual sweet spot.')
                 : isIntelGpu()
@@ -4224,6 +4225,34 @@ function renderMidVramRiskCallouts(): string {
       </div>
       <div class="callout-actions">
         <button type="button" class="btn sm primary" data-action="disable-dlss-int8">${tx('Turn off DLSS INT8')}</button>
+      </div>
+    </div>`
+  }
+  if (midVramMfgIsRisky()) {
+    html += `
+    <div class="callout" role="note">
+      <div class="callout-body">
+        <span class="callout-icon">${icons.info}</span>
+        <p class="callout-text">${tx(
+          'On ~10–12 GB cards, built-in MFG-Unlocker with DLSS Frame Generation adds VRAM pressure. Prefer MFG Off.',
+        )}</p>
+      </div>
+      <div class="callout-actions">
+        <button type="button" class="btn sm primary" data-action="disable-mfg-unlocker">${tx('Turn off built-in MFG-Unlocker')}</button>
+      </div>
+    </div>`
+  }
+  if (midVramAsyncIsRisky()) {
+    html += `
+    <div class="callout" role="note">
+      <div class="callout-body">
+        <span class="callout-icon">${icons.info}</span>
+        <p class="callout-text">${tx(
+          'On ~10–12 GB cards, turn off Async Compute if you hit GPU driver resets (0x887A0005–7).',
+        )}</p>
+      </div>
+      <div class="callout-actions">
+        <button type="button" class="btn sm primary" data-action="disable-async-compute">${tx('Turn off Async Compute')}</button>
       </div>
     </div>`
   }
@@ -6159,7 +6188,7 @@ function applyRecommendedNotice(): string {
   if (kind === 'nvidia') {
     if (preset?.console === 'series-x') {
       return isMidVramDesktop(vramGiB())
-        ? t('Series X · DLSS Quality + FG 2× + Reflex · 1440p')
+        ? t('Series X · DLSS Quality + FG 2× + Reflex · 1440p · MFG/RR/INT8/async Off')
         : t('Series X · DLSS Quality + FG 2× + Reflex')
     }
     return t('DLSS Quality + DLSS FG 2× + Reflex')

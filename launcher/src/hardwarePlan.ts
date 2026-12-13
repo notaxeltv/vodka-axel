@@ -126,19 +126,19 @@ export function midVramInt8FrameGenRisky(params: {
   return int8 !== '' && int8 !== 'off'
 }
 
-/** Mid-VRAM + MFG-Unlocker On + DLSS FG — Prefer MFG Off (mirrors Play banner). */
+/**
+ * Mid-VRAM + MFG-Unlocker On — Prefer MFG Off (matches Apply / Rust preset_matches).
+ * Play banner stays FG-aware separately; Settings extraAction uses this widened gate.
+ */
 export function midVramMfgUnlockerRisky(params: {
   vramGiB: number
   useMfgUnlocker: boolean
-  frameGeneration: string
+  /** @deprecated unused — Play banner gates FG separately */
+  frameGeneration?: string
+  /** @deprecated unused — Play banner gates FG separately */
   frameGenerator?: string
 }): boolean {
-  if (!isMidVramDesktop(params.vramGiB)) return false
-  if (!params.useMfgUnlocker) return false
-  const fg = String(params.frameGeneration ?? '').trim().toLowerCase()
-  if (fg === '' || fg === 'off' || fg === 'default' || fg === '0') return false
-  const gen = String(params.frameGenerator ?? '').trim().toLowerCase()
-  return gen !== 'fsr' && gen !== 'xess'
+  return isMidVramDesktop(params.vramGiB) && params.useMfgUnlocker === true
 }
 
 /** Mid-VRAM + Async Compute On — Prefer Off (driver resets on ~10–12 GB). */

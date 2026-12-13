@@ -160,7 +160,7 @@ test('midVramInt8FrameGenRisky on ~10–12 GB NVIDIA (#1484)', () => {
   )
 })
 
-test('midVramMfgUnlockerRisky on ~10–12 GB with DLSS FG', () => {
+test('midVramMfgUnlockerRisky on ~10–12 GB with MFG On (matches Apply)', () => {
   assert.equal(
     midVramMfgUnlockerRisky({
       vramGiB: 12,
@@ -179,6 +179,7 @@ test('midVramMfgUnlockerRisky on ~10–12 GB with DLSS FG', () => {
     }),
     true,
   )
+  // Widened: MFG On is risky on mid-VRAM even with FSR FG / FG Off (Apply turns it off).
   assert.equal(
     midVramMfgUnlockerRisky({
       vramGiB: 12,
@@ -186,7 +187,7 @@ test('midVramMfgUnlockerRisky on ~10–12 GB with DLSS FG', () => {
       frameGeneration: '2x',
       frameGenerator: 'fsr',
     }),
-    false,
+    true,
   )
   assert.equal(
     midVramMfgUnlockerRisky({
@@ -204,7 +205,7 @@ test('midVramMfgUnlockerRisky on ~10–12 GB with DLSS FG', () => {
       frameGeneration: 'off',
       frameGenerator: 'dlss',
     }),
-    false,
+    true,
   )
   assert.equal(
     midVramMfgUnlockerRisky({

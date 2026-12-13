@@ -166,6 +166,7 @@ pub fn preset_matches(
     resolution: &str,
     ray_reconstruction: &str,
     dlss_int8: &str,
+    async_compute: bool,
 ) -> bool {
     if console != want_console {
         return false;
@@ -223,6 +224,10 @@ pub fn preset_matches(
         if fg_on && !int8.is_empty() && int8 != "off" {
             return false;
         }
+    }
+    // Mid-VRAM + Async Compute On — Prefer Off (mirrors frontend midVramAsyncComputeRisky).
+    if is_mid_vram_desktop(vram_gb) && async_compute {
+        return false;
     }
     // Mid-VRAM NVIDIA needs the full Quality + 2× + Reflex stack (mirrors frontend).
     if vendor == 0x10de && is_mid_vram_desktop(vram_gb) {
@@ -590,6 +595,7 @@ fn check_preset(
     resolution: &str,
     ray_reconstruction: &str,
     dlss_int8: &str,
+    async_compute: bool,
 ) -> Option<Check> {
     let (want_console, want_texture) = recommended_preset(facts.vram_gb)?;
     let title = "Settings for your VRAM";
@@ -614,11 +620,12 @@ fn check_preset(
         resolution,
         ray_reconstruction,
         dlss_int8,
+        async_compute,
     );
     let wanted = if want_console == "series-x" {
         match facts.vendor {
             0x10de if is_mid_vram_desktop(facts.vram_gb) => {
-                "Series X with DLSS Quality + FG 2× + Reflex · 1440p".to_owned()
+                "Series X with DLSS Quality + FG 2× + Reflex · 1440p · MFG/RR/INT8/async Off".to_owned()
             }
             0x10de => "Series X with DLSS Quality (avoid Native/DLAA on 12 GB cards; keep Frame Generation at 2×)"
                 .to_owned(),
@@ -1199,6 +1206,7 @@ pub fn run_checks(
         &config.launch.resolution,
         ray_reconstruction,
         &config.launch.dlss_int8,
+        config.launch.async_compute,
     ));
     checks.push(check_pagefile(&facts));
     if let Some(reason) = crate::cpu::incompatibility(exe) {
@@ -1444,6 +1452,7 @@ mod tests {
             "2560x1440",
             "off",
             "off",
+            false,
         )
     }
 
@@ -1470,7 +1479,7 @@ mod tests {
         ));
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, false, "off", "2560x1440", "off", "off",
+            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, false, "off", "2560x1440", "off", "off", false
         ));
     }
 
@@ -1478,19 +1487,19 @@ mod tests {
     fn series_x_4k_mismatches_on_mid_vram() {
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "3840x2160", "off", "off",
+            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "3840x2160", "off", "off", false
         ));
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "3840x2400", "off", "off",
+            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "3840x2400", "off", "off", false
         ));
         assert!(preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "2560x1440", "off", "off",
+            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "2560x1440", "off", "off", false
         ));
         assert!(preset_matches(
             "series-x", "default", "series-x", "default", 16.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, true, "on", "3840x2160", "off", "off",
+            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, true, "on", "3840x2160", "off", "off", false
         ));
     }
 
@@ -1531,34 +1540,34 @@ mod tests {
 
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 4090", 16, 4, false, "on", "2560x1440", "off", "off",
+            "dlss", 0x10de, "GeForce RTX 4090", 16, 4, false, "on", "2560x1440", "off", "off", false
         ));
         assert!(preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 4090", 16, 8, false, "on", "2560x1440", "off", "off",
+            "dlss", 0x10de, "GeForce RTX 4090", 16, 8, false, "on", "2560x1440", "off", "off", false
         ));
 
         // Mid-VRAM: MFG Off is OK (do not require On); MFG On mismatches.
         assert!(preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, false, "on", "2560x1440", "off", "off",
+            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, false, "on", "2560x1440", "off", "off", false
         ));
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, true, "on", "2560x1440", "off", "off",
+            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, true, "on", "2560x1440", "off", "off", false
         ));
         // High-VRAM: still require On for non-50-series.
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 16.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, false, "on", "2560x1440", "off", "off",
+            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, false, "on", "2560x1440", "off", "off", false
         ));
         assert!(preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 5090", 8, 8, false, "on", "2560x1440", "off", "off",
+            "dlss", 0x10de, "GeForce RTX 5090", 8, 8, false, "on", "2560x1440", "off", "off", false
         ));
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 5090", 8, 8, true, "on", "2560x1440", "off", "off",
+            "dlss", 0x10de, "GeForce RTX 5090", 8, 8, true, "on", "2560x1440", "off", "off", false
         ));
 
         assert!(!stack_family_matches(0x10de, "fsr", "2x", "fsr"));
@@ -1572,19 +1581,19 @@ mod tests {
 
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "fsr", "quality", "2x", "full", false,
-            "fsr", 0x10de, "GeForce RTX 4090", 8, 8, false, "on", "2560x1440", "off", "off",
+            "fsr", 0x10de, "GeForce RTX 4090", 8, 8, false, "on", "2560x1440", "off", "off", false
         ));
         assert!(preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "xess", "quality", "2x", "full", false,
-            "xess", 0x8086, "Intel Arc A770", 8, 8, false, "on", "2560x1440", "off", "off",
+            "xess", 0x8086, "Intel Arc A770", 8, 8, false, "on", "2560x1440", "off", "off", false
         ));
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "fsr", "quality", "2x", "full", false,
-            "fsr", 0x8086, "Intel Arc A770", 8, 8, false, "on", "2560x1440", "off", "off",
+            "fsr", 0x8086, "Intel Arc A770", 8, 8, false, "on", "2560x1440", "off", "off", false
         ));
         assert!(preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "fsr", "quality", "2x", "full", false,
-            "fsr", 0x1002, "Radeon RX 7900 XTX", 8, 8, true, "on", "2560x1440", "off", "off",
+            "fsr", 0x1002, "Radeon RX 7900 XTX", 8, 8, true, "on", "2560x1440", "off", "off", false
         ));
     }
 
@@ -1592,19 +1601,41 @@ mod tests {
     fn mid_vram_rr_and_int8_mismatch() {
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "2560x1440", "on", "off",
+            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "2560x1440", "on", "off", false,
         ));
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "2560x1440", "off", "m-perf",
+            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "2560x1440", "off", "m-perf", false,
         ));
         assert!(preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "2560x1440", "off", "off",
+            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "2560x1440", "off", "off", false,
         ));
         assert!(preset_matches(
             "series-x", "default", "series-x", "default", 16.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, true, "on", "2560x1440", "on", "m-perf",
+            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, true, "on", "2560x1440", "on", "m-perf", true,
+        ));
+    }
+
+    #[test]
+    fn mid_vram_async_compute_mismatch() {
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "2560x1440", "off", "off", true,
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "2560x1440", "off", "off", false,
+        ));
+        // High-VRAM may keep Async Compute On.
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 16.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, true, "on", "2560x1440", "off", "off", true,
+        ));
+        // Mid-VRAM AMD/Intel also mismatch with Async On.
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "fsr", "quality", "2x", "full", false,
+            "fsr", 0x1002, "Radeon RX 7900 XTX", 8, 8, false, "on", "2560x1440", "off", "off", true,
         ));
     }
 
