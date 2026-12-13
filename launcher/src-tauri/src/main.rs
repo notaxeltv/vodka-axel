@@ -316,12 +316,23 @@ async fn pc_checks(
     console: String,
     texture: String,
     upscaler_mode: Option<String>,
+    frame_generation: Option<String>,
 ) -> Reply<Vec<pcsetup::Check>> {
     let root = runtime_root(&state, &config);
     let upscaler_mode = upscaler_mode.unwrap_or_default();
-    async_runtime::spawn_blocking(move || pcsetup::run_checks(&config, &root, &console, &texture, &upscaler_mode))
-        .await
-        .map_err(|error| error.to_string())
+    let frame_generation = frame_generation.unwrap_or_default();
+    async_runtime::spawn_blocking(move || {
+        pcsetup::run_checks(
+            &config,
+            &root,
+            &console,
+            &texture,
+            &upscaler_mode,
+            &frame_generation,
+        )
+    })
+    .await
+    .map_err(|error| error.to_string())
 }
 
 #[tauri::command]

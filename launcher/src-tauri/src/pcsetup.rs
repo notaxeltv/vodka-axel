@@ -80,6 +80,7 @@ pub fn preset_matches(
     texture: &str,
     vram_gb: f64,
     upscaler_mode: &str,
+    frame_generation: &str,
 ) -> bool {
     if console != want_console {
         return false;
@@ -87,13 +88,14 @@ pub fn preset_matches(
     if want_texture != "default" && texture != want_texture {
         return false;
     }
-    if want_console == "series-x"
-        && vram_gb > 0.0
-        && vram_gb < 14.0
-        && !upscaler_mode.trim().is_empty()
-        && upscaler_mode.trim().eq_ignore_ascii_case("native")
-    {
-        return false;
+    if want_console == "series-x" && vram_gb > 0.0 && vram_gb < 14.0 {
+        if !upscaler_mode.trim().is_empty() && upscaler_mode.trim().eq_ignore_ascii_case("native") {
+            return false;
+        }
+        let fg = frame_generation.trim().to_ascii_lowercase();
+        if fg == "3x" || fg == "4x" {
+            return false;
+        }
     }
     true
 }
@@ -420,10 +422,24 @@ fn check_driver(facts: &Facts) -> Option<Check> {
     })
 }
 
-fn check_preset(facts: &Facts, console: &str, texture: &str, upscaler_mode: &str) -> Option<Check> {
+fn check_preset(
+    facts: &Facts,
+    console: &str,
+    texture: &str,
+    upscaler_mode: &str,
+    frame_generation: &str,
+) -> Option<Check> {
     let (want_console, want_texture) = recommended_preset(facts.vram_gb)?;
     let title = "Settings for your VRAM";
-    let ok = preset_matches(want_console, want_texture, console, texture, facts.vram_gb, upscaler_mode);
+    let ok = preset_matches(
+        want_console,
+        want_texture,
+        console,
+        texture,
+        facts.vram_gb,
+        upscaler_mode,
+        frame_generation,
+    );
     let wanted = if want_console == "series-x" {
         "Series X with DLSS Quality (avoid Native/DLAA on 12 GB cards; keep Frame Generation at 2×)".to_owned()
     } else if want_texture == "default" {
@@ -447,7 +463,7 @@ fn check_nvprofile(facts: &Facts, exe: &Path, root: &Path) -> Option<Check> {
     let code = command(exe).current_dir(root).arg("nvprofile").status().ok()?.code();
     Some(match code {
         Some(0) => Check::new("nvprofile", title, Status::Ok, "The driver's shader heap is raised for vodka.exe (fewer 0x887A0005 device resets)."),
-        Some(2) => Check::new("nvprofile", title, Status::Warn, "The driver's shader heap is at its default 512 MB: 8 GB cards can hit 0x887A0005 device resets.")
+        Some(2) => Check::new("nvprofile", title, Status::Warn, "The driver's shader heap is at its default 512 MB: 8–12 GB cards can hit 0x887A0005 device resets.")
             .fix("Apply NVIDIA profile", true, false),
         _ => Check::new("nvprofile", title, Status::Info, "Could not be checked."),
     })
@@ -881,13 +897,20 @@ fn check_memory(facts: &Facts, cache_dir: &Path) -> Check {
 }
 
 /// Every check, for the launcher's config and the settings it read.
-pub fn run_checks(config: &Config, root: &Path, console: &str, texture: &str, upscaler_mode: &str) -> Vec<Check> {
+pub fn run_checks(
+    config: &Config,
+    root: &Path,
+    console: &str,
+    texture: &str,
+    upscaler_mode: &str,
+    frame_generation: &str,
+) -> Vec<Check> {
     let facts = facts();
     let procs = processes();
     let exe = &config.paths.larp_exe;
     let mut checks = vec![check_gpu(&facts)];
     checks.extend(check_driver(&facts));
-    checks.extend(check_preset(&facts, console, texture, upscaler_mode));
+    checks.extend(check_preset(&facts, console, texture, upscaler_mode, frame_generation));
     checks.push(check_pagefile(&facts));
     if let Some(reason) = crate::cpu::incompatibility(exe) {
         checks.push(Check::new("cpu", "CPU", Status::Bad, reason));
@@ -1081,10 +1104,17 @@ mod tests {
 
     #[test]
     fn series_x_native_mismatches_on_12gb() {
-        assert!(preset_matches("series-x", "default", "series-x", "default", 12.0, "quality"));
-        assert!(!preset_matches("series-x", "default", "series-x", "default", 12.0, "native"));
-        assert!(preset_matches("series-x", "default", "series-x", "default", 12.0, ""));
-        assert!(preset_matches("series-x", "default", "series-x", "default", 16.0, "native"));
+        assert!(preset_matches("series-x", "default", "series-x", "default", 12.0, "quality", "2x"));
+        assert!(!preset_matches("series-x", "default", "series-x", "default", 12.0, "native", ""));
+        assert!(preset_matches("series-x", "default", "series-x", "default", 12.0, "", "2x"));
+        assert!(preset_matches("series-x", "default", "series-x", "default", 16.0, "native", "2x"));
+    }
+
+    #[test]
+    fn series_x_high_fg_mismatches_on_12gb() {
+        assert!(!preset_matches("series-x", "default", "series-x", "default", 12.0, "quality", "3x"));
+        assert!(!preset_matches("series-x", "default", "series-x", "default", 12.0, "quality", "4x"));
+        assert!(preset_matches("series-x", "default", "series-x", "default", 16.0, "quality", "4x"));
     }
 
     #[test]
