@@ -1362,4 +1362,8 @@ export default {
   "If F10 leaves the cursor stuck, Alt+Tab back into the game or press F10 again.": "F10 때문에 커서가 멈추면 Alt+Tab으로 게임에 돌아오거나 F10을 다시 누르세요.",
   "HDR is on in the game — enable HDR in Windows Display settings first, then restart Play.": "게임에서 HDR이 켜져 있습니다. 먼저 Windows 디스플레이 설정에서 HDR을 켠 다음 Play를 다시 시작하세요.",
   "HDR": "HDR",
+  "Turn off native mods": "네이티브 모드 끄기",
+  "Open Mods": "모드 열기",
+  "An extra mods folder is in use. ASI/DLL mods can crash Play (0xC0000005). Turn off native mods to test a clean launch.": "추가 모드 폴더가 사용 중입니다. ASI/DLL 모드는 Play를 충돌시킬 수 있습니다(0xC0000005). 깨끗한 실행을 시험하려면 네이티브 모드를 끄세요.",
+  "Native ASI/DLL mods are loaded. If Play crashes in game code, turn them off and try again.": "네이티브 ASI/DLL 모드가 로드되어 있습니다. Play가 게임 코드에서 충돌하면 끄고 다시 시도하세요.",
 } satisfies Record<string, string>

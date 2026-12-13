@@ -1348,4 +1348,8 @@ export default {
   "If F10 leaves the cursor stuck, Alt+Tab back into the game or press F10 again.": "如果 F10 导致光标卡住，用 Alt+Tab 切回游戏或再按一次 F10。",
   "HDR is on in the game — enable HDR in Windows Display settings first, then restart Play.": "游戏内已开启 HDR — 请先在 Windows 显示设置中启用 HDR，然后重新开始 Play。",
   "HDR": "HDR",
+  "Turn off native mods": "关闭原生模组",
+  "Open Mods": "打开模组",
+  "An extra mods folder is in use. ASI/DLL mods can crash Play (0xC0000005). Turn off native mods to test a clean launch.": "正在使用额外的模组文件夹。ASI/DLL 模组可能导致 Play 崩溃（0xC0000005）。关闭原生模组以测试干净启动。",
+  "Native ASI/DLL mods are loaded. If Play crashes in game code, turn them off and try again.": "已加载原生 ASI/DLL 模组。如果 Play 在游戏代码中崩溃，请关闭后再试。",
 } satisfies Record<string, string>

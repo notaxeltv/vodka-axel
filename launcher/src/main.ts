@@ -642,6 +642,10 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (/DLSS INT8 Off/i.test(raw) || (int8 !== '' && int8 !== 'off')) {
       crashActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
     }
+    if (!config.launch.disableNativeMods) {
+      crashActions.push({ label: t('Turn off native mods'), action: 'disable-native-mods' })
+    }
+    crashActions.push({ label: t('Open Mods'), action: 'notice-open-mods' })
     crashActions.push(logs)
     return { text: raw, actions: crashActions }
   }
@@ -1835,6 +1839,29 @@ function renderHdrBannerOnPlay(): string {
     </div>`
 }
 
+function renderNativeModsBannerOnPlay(): string {
+  if (config.launch.disableNativeMods) return ''
+  const extra = String(config.paths.modsDir ?? '').trim()
+  const files = mods?.mods?.length ?? 0
+  if (!extra && files === 0) return ''
+  const sub = extra
+    ? tx('An extra mods folder is in use. ASI/DLL mods can crash Play (0xC0000005). Turn off native mods to test a clean launch.')
+    : tx('Native ASI/DLL mods are loaded. If Play crashes in game code, turn them off and try again.')
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Native mods')}</strong>
+          <span class="mfg-inline-sub">${sub}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="disable-native-mods">${tx('Turn off native mods')}</button>
+      </div>
+    </div>`
+}
+
 function renderDualSenseBannerOnPlay(): string {
   if (config.launch.dsInput !== 'native') return ''
   return `
@@ -2022,6 +2049,7 @@ function renderQuickGraphicsInner(): string {
     ${renderOverlayRemapperBannerOnPlay()}
     ${renderPrepareBannerOnPlay()}
     ${renderHdrBannerOnPlay()}
+    ${renderNativeModsBannerOnPlay()}
     ${renderDualSenseBannerOnPlay()}
     ${renderMfgBannerOnPlay()}`
 }
@@ -4864,6 +4892,10 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       capturingBind = null
       selectTab('Setup', true)
       break
+    case 'notice-open-mods':
+      capturingBind = null
+      selectTab('Mods', true)
+      break
     case 'notice-open-runtimes':
       capturingBind = null
       selectTab('Runtimes', true)
@@ -4965,6 +4997,12 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       config.launch.resolution = 'default'
       await saveConfig(t('Resolution: Default')).catch(() => undefined)
       refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'disable-native-mods':
+      config.launch.disableNativeMods = true
+      await saveConfig(`${t('Native mods')}: ${t('Off')}`)
+      if (tab === 'Mods') renderPane()
       updateQuickGraphics()
       break
     case 'disable-frame-generation':

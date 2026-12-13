@@ -457,6 +457,20 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.equal(amdCrash.actions[0].primary, true)
   assert.equal(amdCrash.actions[1].action, 'open-amd-driver')
   assert.ok(amdCrash.actions.some(a => a.action === 'open-logs'))
+  const gameCode = state.refineFailureNotice({
+    message: 'Crash (0xC0000005 inside game code): restore unmodified .rpf files.',
+    startupError: null,
+  })
+  assert.ok(gameCode.actions.some(a => a.action === 'disable-native-mods'))
+  assert.ok(gameCode.actions.some(a => a.action === 'notice-open-mods'))
+  state.config.launch.disableNativeMods = true
+  const rpfRestore = state.refineFailureNotice({
+    message: 'Check that your Windows pagefile is System Managed and restore unmodified .rpf files.',
+    startupError: null,
+  })
+  assert.ok(rpfRestore.actions.some(a => a.action === 'notice-open-mods'))
+  assert.ok(!rpfRestore.actions.some(a => a.action === 'disable-native-mods'))
+  state.config.launch.disableNativeMods = false
   state.setupChecks = []
   state.config.launch.console = 'series-x'
   state.settingValue = () => 'off'

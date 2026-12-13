@@ -1149,4 +1149,8 @@ export default {
   "If F10 leaves the cursor stuck, Alt+Tab back into the game or press F10 again.": "Jeśli F10 zostawia kursor zablokowany, wróć do gry Alt+Tab albo naciśnij F10 ponownie.",
   "HDR is on in the game — enable HDR in Windows Display settings first, then restart Play.": "HDR jest włączone w grze — najpierw włącz HDR w ustawieniach wyświetlania Windows, potem uruchom Play ponownie.",
   "HDR": "HDR",
+  "Turn off native mods": "Wyłącz mody natywne",
+  "Open Mods": "Otwórz Mody",
+  "An extra mods folder is in use. ASI/DLL mods can crash Play (0xC0000005). Turn off native mods to test a clean launch.": "Używany jest dodatkowy folder modów. Mody ASI/DLL mogą zawiesić Play (0xC0000005). Wyłącz mody natywne, aby przetestować czysty start.",
+  "Native ASI/DLL mods are loaded. If Play crashes in game code, turn them off and try again.": "Załadowane są natywne mody ASI/DLL. Jeśli Play padnie w kodzie gry, wyłącz je i spróbuj ponownie.",
 } satisfies Record<string, string>
