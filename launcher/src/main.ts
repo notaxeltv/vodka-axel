@@ -593,6 +593,7 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
         text: raw,
         actions: [
           { label: 'Set Pagefile to System Managed', action: 'setup-pagefile', primary: true },
+          { label: t('Prepare Shaders again'), action: 'prepare-again' },
           { label: t('Open PC Setup'), action: 'notice-open-setup' },
           logs,
         ],
@@ -601,7 +602,8 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     return {
       text: raw,
       actions: [
-        { label: t('Open PC Setup'), action: 'notice-open-setup', primary: true },
+        { label: t('Prepare Shaders again'), action: 'prepare-again', primary: true },
+        { label: t('Open PC Setup'), action: 'notice-open-setup' },
         logs,
       ],
     }
@@ -610,6 +612,20 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     return {
       text: raw,
       actions: [{ label: t('Play again'), action: 'play-anyway', primary: true }, logs],
+    }
+  }
+  if (/could not read packs\.rpf/i.test(raw)) {
+    const pick = !String(config.paths?.gameDir ?? '').trim()
+    return {
+      text: raw,
+      actions: [
+        {
+          label: t(pick ? 'Choose Folder' : 'Open Game & Paths'),
+          action: pick ? 'notice-pick-game' : 'notice-open-game',
+          primary: true,
+        },
+        logs,
+      ],
     }
   }
   if (
@@ -625,6 +641,15 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
           action: pick ? 'notice-pick-game' : 'notice-open-game',
           primary: true,
         },
+        logs,
+      ],
+    }
+  }
+  if (/Game assertion at \+0x2219650/i.test(raw) || (/0x2219650/i.test(raw) && /0x80000003/i.test(raw))) {
+    return {
+      text: raw,
+      actions: [
+        { label: t('Set Upscaler to Quality'), action: 'set-upscaler-quality', primary: true },
         logs,
       ],
     }
@@ -676,6 +701,32 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       text: raw,
       actions: [{ label: 'Open Runtimes', action: 'notice-open-runtimes', primary: true }, logs],
     }
+  }
+  if (/0xE06D7363/i.test(raw)) {
+    const cppActions: NoticeAction[] = []
+    const fg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
+    const fgOn = fg !== 'off' && fg !== 'default' && fg !== '0'
+    if (fgOn) {
+      cppActions.push({
+        label: t('Turn off Frame Generation'),
+        action: 'disable-frame-generation',
+        primary: true,
+      })
+    }
+    if (config.launch.useMfgUnlocker) {
+      cppActions.push({
+        label: t('Turn off built-in MFG-Unlocker'),
+        action: 'disable-mfg-unlocker',
+        primary: cppActions.length === 0,
+      })
+    }
+    cppActions.push({
+      label: t('Play again'),
+      action: 'play-anyway',
+      primary: cppActions.length === 0,
+    })
+    cppActions.push(logs)
+    return { text: raw, actions: cppActions }
   }
   if (/audio crackl|MMCSS/i.test(raw)) {
     const mmcss = setupChecks.find(c => c.id === 'mmcss')
@@ -2284,6 +2335,23 @@ function familyDriftCta(): string {
   return 'Apply FSR 2× Setup'
 }
 
+function renderSeriesSNativeBannerOnPlay(): string {
+  if (!seriesSNativeIsRisky()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Upscaler')}</strong>
+          <span class="mfg-inline-sub">${tx('Native/DLAA on Series S can assert (+0x2219650). Prefer Quality or Performance.')}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="set-upscaler-quality">${tx('Set Upscaler to Quality')}</button>
+      </div>
+    </div>`
+}
+
 function renderNativeBannerOnPlay(): string {
   if (!seriesXNativeIsRisky()) return ''
   return `
@@ -2674,6 +2742,7 @@ function renderQuickGraphicsInner(): string {
     ${renderInt8FgBannerOnPlay()}
     ${renderRayReconstructionBannerOnPlay()}
     ${renderUltrawideBannerOnPlay()}
+    ${renderSeriesSNativeBannerOnPlay()}
     ${renderNativeBannerOnPlay()}
     ${renderFg34BannerOnPlay()}
     ${renderFamilyDriftBannerOnPlay()}
@@ -2821,6 +2890,9 @@ function renderTitleSettingRow(def: Definition): string {
       : friendlyDescriptions[def.key] ?? def.description
 
   let extraAction = ''
+  if (def.key === 'upscaler_mode' && seriesSNativeIsRisky()) {
+    extraAction = `<button type="button" class="btn sm" data-action="set-upscaler-quality"><span>${tx('Set Upscaler to Quality')}</span></button>`
+  }
   if (def.key === 'upscaler_mode' && seriesXNativeIsRisky()) {
     extraAction = `<button type="button" class="btn sm" data-action="apply-best-preset"><span>${tx(nativeQualityCta())}</span></button>`
   }
@@ -3100,6 +3172,14 @@ function renderFieldByKey(key: string): string {
 
 function vramGiB(): number {
   return (hardware?.vramBytes ?? 0) / 2 ** 30
+}
+
+function seriesSNativeIsRisky(): boolean {
+  if (!isSeriesS()) return false
+  const up = String(settingValue('upscaler') ?? '').trim().toLowerCase()
+  if (up === 'off') return false
+  const mode = String(settingValue('upscaler_mode') ?? '').trim().toLowerCase()
+  return mode === 'native'
 }
 
 function seriesXNativeIsRisky(): boolean {
@@ -5660,6 +5740,16 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       await flushSettingWrites(t('Ray Reconstruction Off'))
       refreshSettingsViewPreservingFocus()
       updateQuickGraphics()
+      break
+    case 'set-upscaler-quality':
+      pendingSettingWrites.upscaler_mode = 'quality'
+      values.upscaler_mode = 'quality'
+      await flushSettingWrites(t('Upscaler Quality'))
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'prepare-again':
+      await launchProcess('shaders')
       break
     case 'set-upscaler-balanced':
       pendingSettingWrites.upscaler_mode = 'balanced'

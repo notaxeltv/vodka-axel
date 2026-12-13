@@ -424,6 +424,24 @@ test('startup recovery renders localized notices and opens only the relevant des
   const xdxr = state.refineFailureNotice({ message: xdxrMessage, startupError: null })
   assert.equal(xdxr.actions[0].action, 'notice-open-runtimes')
   assert.equal(xdxr.actions[0].primary, true)
+  state.settingValue = key => (key === 'frame_generation' ? '2x' : 'off')
+  state.config.launch.useMfgUnlocker = true
+  const cppGeneric = state.refineFailureNotice({
+    message: 'Play stopped on an error the game or a graphics component did not handle (0xE06D7363).',
+    startupError: null,
+  })
+  assert.equal(cppGeneric.actions[0].action, 'disable-frame-generation')
+  assert.equal(cppGeneric.actions[0].primary, true)
+  assert.ok(cppGeneric.actions.some(a => a.action === 'disable-mfg-unlocker'))
+  assert.ok(cppGeneric.actions.some(a => a.action === 'play-anyway'))
+  state.settingValue = () => 'off'
+  state.config.launch.useMfgUnlocker = false
+  const cppPlayAgain = state.refineFailureNotice({
+    message: 'Unhandled C++ exception (0xE06D7363) with no further detail.',
+    startupError: null,
+  })
+  assert.equal(cppPlayAgain.actions[0].action, 'play-anyway')
+  assert.equal(cppPlayAgain.actions[0].primary, true)
   const avMessage =
     'Play hit LoadLibraryExW os error 998 (0x00000001). Clear cache\\images, close overlays/antivirus, and try Play again.'
   const av = state.refineFailureNotice({ message: avMessage, startupError: null })
@@ -448,6 +466,14 @@ test('startup recovery renders localized notices and opens only the relevant des
   const shaderCrash = state.refineFailureNotice({ message: shaderCrashMessage, startupError: null })
   assert.equal(shaderCrash.actions[0].action, 'setup-pagefile')
   assert.equal(shaderCrash.actions[0].primary, true)
+  assert.ok(shaderCrash.actions.some(a => a.action === 'prepare-again'))
+  state.setupChecks = []
+  const shaderCrashNoPagefile = state.refineFailureNotice({ message: shaderCrashMessage, startupError: null })
+  assert.equal(shaderCrashNoPagefile.actions[0].action, 'prepare-again')
+  assert.equal(shaderCrashNoPagefile.actions[0].primary, true)
+  assert.ok(shaderCrashNoPagefile.actions.some(a => a.action === 'notice-open-setup'))
+  assert.ok(shaderCrashNoPagefile.actions.some(a => a.action === 'open-logs'))
+  state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
   const unsupportedGpuMessage =
     'Unsupported GPU (exit 78): Your GPU does not support DirectX 12 Hardware Ray Tracing (DXR), which the game requires (RTX 20-series / RX 6000-series or newer).'
   const unsupportedGpu = state.refineFailureNotice({ message: unsupportedGpuMessage, startupError: null })
@@ -583,6 +609,31 @@ test('startup recovery renders localized notices and opens only the relevant des
     startupError: null,
   })
   assert.equal(gameAssertPick.actions[0].action, 'notice-pick-game')
+  state.config.paths.gameDir = 'F:/Game'
+  const packsRead = state.refineFailureNotice({
+    message: 'The game could not read packs.rpf. Verify your game files and try again.',
+    startupError: null,
+  })
+  assert.equal(packsRead.actions[0].action, 'notice-open-game')
+  assert.equal(packsRead.actions[0].primary, true)
+  state.config.paths.gameDir = ''
+  const packsReadPick = state.refineFailureNotice({
+    message: 'The game could not read packs.rpf. Verify your game files and try again.',
+    startupError: null,
+  })
+  assert.equal(packsReadPick.actions[0].action, 'notice-pick-game')
+  const seriesSAssert = state.refineFailureNotice({
+    message:
+      'Game assertion at +0x2219650 (0x80000003). If you use Native/DLAA on Series S, try Quality or Performance. Otherwise check crashes.log for details.',
+    startupError: null,
+  })
+  assert.equal(seriesSAssert.actions[0].action, 'set-upscaler-quality')
+  assert.equal(seriesSAssert.actions[0].primary, true)
+  const seriesSAssertCodes = state.refineFailureNotice({
+    message: 'Unhandled breakpoint 0x80000003 near 0x2219650 in game code.',
+    startupError: null,
+  })
+  assert.equal(seriesSAssertCodes.actions[0].action, 'set-upscaler-quality')
   state.setupChecks = [{ id: 'gpupref', fix: true, detail: 'This PC has more than one GPU.' }]
   const bare409 = state.refineFailureNotice({ message: 'internal VODKA error: 0xc0000409', startupError: null })
   assert.equal(bare409.actions[0].action, 'setup-gpupref')
