@@ -709,6 +709,8 @@ export default {
   "Open LarpCity releases": "LarpCity 릴리스 열기",
   "Open Logs Folder": "로그 폴더 열기",
   "Open PC Setup": "PC 설정 열기",
+  "CPU": "CPU",
+  "This VODKA build needs an x86-64-v3 CPU (AVX2 or newer). Play will fail with illegal instruction 0xC000001D.": "이 VODKA 빌드는 x86-64-v3 CPU(AVX2 이상)가 필요합니다. Play 시 잘못된 명령 0xC000001D로 실패합니다.",
   "Open Game & Paths": "게임 및 경로 열기",
   "The game folder is missing required files. Point Settings → Game & Paths at a complete dump.": "게임 폴더에 필수 파일이 없습니다. 설정 → 게임 및 경로에서 완전한 덤프를 지정하세요.",
   "Keep at least 20 GB free on the shader cache drive and leave the pagefile System Managed.": "셰이더 캐시 드라이브에 최소 20 GB를 비우고 페이지 파일은 시스템 관리로 두세요.",

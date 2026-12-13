@@ -1673,6 +1673,27 @@ function renderMemoryBannerOnPlay(): string {
     </div>`
 }
 
+function renderCpuBannerOnPlay(): string {
+  const check = setupChecks.find(c => c.id === 'cpu')
+  if (check?.status !== 'bad') return ''
+  const sub = check.detail
+    ? backendText(check.detail)
+    : tx('This VODKA build needs an x86-64-v3 CPU (AVX2 or newer). Play will fail with illegal instruction 0xC000001D.')
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx(check.title || 'CPU')}</strong>
+          <span class="mfg-inline-sub">${esc(sub)}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="notice-open-setup">${tx('Open PC Setup')}</button>
+      </div>
+    </div>`
+}
+
 function renderPagefileBannerOnPlay(): string {
   const pagefile = setupChecks.find(c => c.id === 'pagefile')
   if (pagefile?.fix && (pagefile.status === 'bad' || pagefile.status === 'warn')) {
@@ -1896,6 +1917,7 @@ function renderQuickGraphicsInner(): string {
     ${renderXessBannerOnPlay()}
     ${renderForeignShadersBannerOnPlay()}
     ${renderGamefilesBannerOnPlay()}
+    ${renderCpuBannerOnPlay()}
     ${renderPagefileBannerOnPlay()}
     ${renderMemoryBannerOnPlay()}
     ${renderHagsBannerOnPlay()}

@@ -637,6 +637,8 @@ export default {
   "Open LarpCity releases": "Ver versões do LarpCity",
   "Open Logs Folder": "Abrir pasta de logs",
   "Open PC Setup": "Ir para Configurar PC",
+  "CPU": "CPU",
+  "This VODKA build needs an x86-64-v3 CPU (AVX2 or newer). Play will fail with illegal instruction 0xC000001D.": "Esta build do VODKA precisa de uma CPU x86-64-v3 (AVX2 ou mais nova). O Play falhará com instrução ilegal 0xC000001D.",
   "Open Game & Paths": "Abrir Jogo e caminhos",
   "The game folder is missing required files. Point Settings → Game & Paths at a complete dump.": "A pasta do jogo está sem arquivos. Em Configurações → Jogo e caminhos, aponte para um dump completo.",
   "Keep at least 20 GB free on the shader cache drive and leave the pagefile System Managed.": "Deixe pelo menos 20 GB livres no disco do cache de shaders e o arquivo de paginação gerenciado pelo sistema.",
