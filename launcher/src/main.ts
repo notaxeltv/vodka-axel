@@ -615,11 +615,42 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     shaderActions.push(logs)
     return { text: raw, actions: shaderActions }
   }
-  if (/30-Second Hang Watchdog|Known engine fault at the title screen/i.test(raw)) {
+  if (/Known engine fault at the title screen/i.test(raw)) {
     return {
       text: raw,
       actions: [{ label: t('Play again'), action: 'play-anyway', primary: true }, logs],
     }
+  }
+  if (/30-Second Hang Watchdog/i.test(raw)) {
+    const hangActions: NoticeAction[] = []
+    const hangFg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
+    if (hangFg !== 'off' && hangFg !== 'default' && hangFg !== '0') {
+      hangActions.push({
+        label: t('Turn off Frame Generation'),
+        action: 'disable-frame-generation',
+        primary: true,
+      })
+    }
+    hangActions.push({
+      label: t('Play again'),
+      action: 'play-anyway',
+      primary: hangActions.length === 0,
+    })
+    if (!config.launch.gpuCrashDiagnostics) {
+      hangActions.push({
+        label: t('Turn on GPU crash details'),
+        action: 'enable-gpu-crash-diagnostics',
+      })
+    }
+    if (
+      setupChecks.some(
+        c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
+      )
+    ) {
+      hangActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+    }
+    hangActions.push(logs)
+    return { text: raw, actions: hangActions }
   }
   if (/could not read packs\.rpf/i.test(raw)) {
     const pick = !String(config.paths?.gameDir ?? '').trim()
@@ -826,6 +857,13 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
           primary: cppResetActions.length === 0,
         })
       }
+      if (
+        setupChecks.some(
+          c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
+        )
+      ) {
+        cppResetActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+      }
       cppResetActions.push({
         label: t('Play again'),
         action: 'play-anyway',
@@ -857,6 +895,13 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
         action: 'setup-driver',
         primary: cppActions.length === 0,
       })
+    }
+    if (
+      setupChecks.some(
+        c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
+      )
+    ) {
+      cppActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
     }
     cppActions.push({
       label: t('Play again'),
@@ -937,6 +982,13 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       action: pick ? 'notice-pick-game' : 'notice-open-game',
     })
     crashActions.push({ label: t('Open Mods'), action: 'notice-open-mods' })
+    if (
+      setupChecks.some(
+        c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
+      )
+    ) {
+      crashActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+    }
     crashActions.push(logs)
     return { text: raw, actions: crashActions }
   }

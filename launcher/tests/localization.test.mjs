@@ -518,6 +518,38 @@ test('startup recovery renders localized notices and opens only the relevant des
       cppGpuReset.actions.findIndex(a => a.action === 'setup-driver'),
   )
   assert.ok(cppGpuReset.actions.some(a => a.action === 'play-anyway'))
+  state.setupChecks = [
+    { id: 'nvprofile', fix: true, title: 'NVIDIA profile' },
+    { id: 'hags', fix: true, title: 'HAGS' },
+    { id: 'driver', fix: true, title: 'Driver' },
+    { id: 'overlays', status: 'warn', detail: 'Discord overlay is running.' },
+  ]
+  const cppGpuResetOverlays = state.refineFailureNotice({
+    message:
+      'Play stopped on an error the game or a graphics component did not handle (0xE06D7363). The GPU driver reset (0x887A0005): update your graphics driver.',
+    startupError: null,
+  })
+  assert.ok(cppGpuResetOverlays.actions.some(a => a.action === 'setup-driver'))
+  assert.ok(cppGpuResetOverlays.actions.some(a => a.action === 'notice-open-setup'))
+  assert.ok(
+    cppGpuResetOverlays.actions.findIndex(a => a.action === 'setup-driver') <
+      cppGpuResetOverlays.actions.findIndex(a => a.action === 'notice-open-setup'),
+  )
+  state.setupChecks = [
+    { id: 'driver', fix: true, title: 'Driver' },
+    { id: 'overlays', status: 'warn', detail: 'Discord overlay is running.' },
+  ]
+  state.settingValue = key => (key === 'frame_generation' ? '2x' : 'off')
+  const cppGenericOverlays = state.refineFailureNotice({
+    message: 'Unhandled C++ exception (0xE06D7363) with no further detail.',
+    startupError: null,
+  })
+  assert.equal(cppGenericOverlays.actions[0].action, 'disable-frame-generation')
+  assert.ok(cppGenericOverlays.actions.some(a => a.action === 'notice-open-setup'))
+  assert.ok(
+    cppGenericOverlays.actions.findIndex(a => a.action === 'disable-frame-generation') <
+      cppGenericOverlays.actions.findIndex(a => a.action === 'notice-open-setup'),
+  )
   state.settingValue = () => 'off'
   state.config.launch.asyncCompute = false
   state.setupChecks = []
@@ -677,6 +709,21 @@ test('startup recovery renders localized notices and opens only the relevant des
     gameCodePagefile.actions.findIndex(a => a.action === 'notice-open-game') <
       gameCodePagefile.actions.findIndex(a => a.action === 'notice-open-mods'),
   )
+  state.setupChecks = [
+    { id: 'pagefile', fix: true, detail: 'Pagefile is custom.' },
+    { id: 'overlays', status: 'warn', detail: 'Discord overlay is running.' },
+  ]
+  const gameCodeOverlays = state.refineFailureNotice({
+    message: 'Crash (0xC0000005 inside game code): restore unmodified .rpf files.',
+    startupError: null,
+  })
+  assert.ok(gameCodeOverlays.actions.some(a => a.action === 'notice-open-mods'))
+  assert.ok(gameCodeOverlays.actions.some(a => a.action === 'notice-open-setup'))
+  assert.ok(
+    gameCodeOverlays.actions.findIndex(a => a.action === 'notice-open-mods') <
+      gameCodeOverlays.actions.findIndex(a => a.action === 'notice-open-setup'),
+  )
+  state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
   state.config.paths.gameDir = ''
   const gameCodePick = state.refineFailureNotice({
     message: 'Crash (0xC0000005 inside game code): restore unmodified .rpf files.',
@@ -868,17 +915,45 @@ test('startup recovery renders localized notices and opens only the relevant des
   )
   state.config.launch.useMfgUnlocker = false
   state.setupChecks = []
+  state.settingValue = () => 'off'
+  state.config.launch.gpuCrashDiagnostics = false
   const hangWatchdog = state.refineFailureNotice({
     message: '30-Second Hang Watchdog (0xC0000005): A game frame stalled. Click Play again.',
     startupError: null,
   })
   assert.equal(hangWatchdog.actions[0].action, 'play-anyway')
   assert.equal(hangWatchdog.actions[0].primary, true)
+  assert.ok(hangWatchdog.actions.some(a => a.action === 'enable-gpu-crash-diagnostics'))
+  state.settingValue = key => (key === 'frame_generation' ? '3x' : 'off')
+  state.setupChecks = [{ id: 'overlays', status: 'warn', detail: 'Discord overlay is running.' }]
+  const hangWatchdogFgOverlays = state.refineFailureNotice({
+    message: '30-Second Hang Watchdog (0xC0000005): A game frame stalled. Click Play again.',
+    startupError: null,
+  })
+  assert.equal(hangWatchdogFgOverlays.actions[0].action, 'disable-frame-generation')
+  assert.equal(hangWatchdogFgOverlays.actions[0].primary, true)
+  assert.ok(hangWatchdogFgOverlays.actions.some(a => a.action === 'play-anyway'))
+  assert.ok(hangWatchdogFgOverlays.actions.some(a => a.action === 'enable-gpu-crash-diagnostics'))
+  assert.ok(hangWatchdogFgOverlays.actions.some(a => a.action === 'notice-open-setup'))
+  state.config.launch.gpuCrashDiagnostics = true
+  const hangWatchdogDredOn = state.refineFailureNotice({
+    message: '30-Second Hang Watchdog (0xC0000005): A game frame stalled. Click Play again.',
+    startupError: null,
+  })
+  assert.ok(!hangWatchdogDredOn.actions.some(a => a.action === 'enable-gpu-crash-diagnostics'))
+  state.config.launch.gpuCrashDiagnostics = false
+  state.settingValue = key => (key === 'frame_generation' ? '3x' : 'off')
+  state.setupChecks = [{ id: 'overlays', status: 'warn', detail: 'Discord overlay is running.' }]
   const titleScreen = state.refineFailureNotice({
     message: 'Known engine fault at the title screen (0xC0000005 at +0x56edab). Click Play again.',
     startupError: null,
   })
   assert.equal(titleScreen.actions[0].action, 'play-anyway')
+  assert.ok(!titleScreen.actions.some(a => a.action === 'disable-frame-generation'))
+  assert.ok(!titleScreen.actions.some(a => a.action === 'enable-gpu-crash-diagnostics'))
+  assert.ok(!titleScreen.actions.some(a => a.action === 'notice-open-setup'))
+  state.settingValue = () => 'off'
+  state.setupChecks = []
   state.config.paths.gameDir = 'F:/Game'
   const gameAssert = state.refineFailureNotice({
     message: 'Game Assertion (0x80000003): Missing or corrupted appdata0.rpf / ttdb files.',
