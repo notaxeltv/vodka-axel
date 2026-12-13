@@ -787,6 +787,16 @@ test('startup recovery renders localized notices and opens only the relevant des
   const illegal = state.refineFailureNotice({ message: illegalMessage, startupError: null })
   assert.equal(illegal.actions[0].action, 'open-logs')
   assert.equal(illegal.actions[0].primary, true)
+  const unimplementedMessage =
+    'Play stopped on an unimplemented import (0xC0000409): libhttpclient.gdk.dll!hcinitialize. This VODKA build does not implement that GDK API yet. Check for a VODKA update and see launcher.log.'
+  const unimplemented = state.refineFailureNotice({ message: unimplementedMessage, startupError: null })
+  assert.equal(unimplemented.text, unimplementedMessage)
+  assert.equal(unimplemented.actions[0].action, 'open-logs')
+  assert.equal(unimplemented.actions[0].primary, true)
+  assert.ok(unimplemented.actions.some(a => a.action === 'play-anyway' && a.label === t('Play again')))
+  assert.ok(!unimplemented.actions.some(a => a.action === 'notice-pick-game'))
+  assert.match(unimplemented.text, /does not implement that GDK API yet/i)
+  assert.doesNotMatch(unimplemented.text, /beside the title|Choose Folder/i)
   const shaderCrashMessage =
     'Shader preparation crashed (0xC0000005). Click Prepare Shaders again: finished shaders are kept, so it continues where it stopped. If it keeps crashing, update your GPU driver, set your Windows pagefile to System Managed, and close other heavy apps.'
   state.setupChecks = [

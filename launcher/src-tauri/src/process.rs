@@ -1425,8 +1425,9 @@ fn diagnose_run_with(
         return format!("{} stopped because LLVM ran out of memory (0x{hex:08X}). Close heavy apps and check the Windows pagefile.", kind.label());
     }
     if let Some((dll, symbol)) = unimplemented_import(&lower) {
+        // Unimplemented-import traps are HLE gaps (not a missing file beside the title).
         return format!(
-            "{} stopped on an unimplemented import (0x{hex:08X}): {dll}!{symbol}. The game build is missing that GDK/runtime DLL beside the title, or this VODKA build does not implement it yet. Re-check your game folder and launcher.log.",
+            "{} stopped on an unimplemented import (0x{hex:08X}): {dll}!{symbol}. This VODKA build does not implement that GDK API yet. Check for a VODKA update and see launcher.log.",
             kind.label()
         );
     }
@@ -2056,6 +2057,18 @@ mod tests {
             let message = diagnose_run(Kind::Play, code, panic, tail);
             assert!(
                 message.contains("unimplemented import (0xC0000409): libhttpclient.gdk.dll!hcinitialize"),
+                "{message}"
+            );
+            assert!(
+                message.contains("does not implement that GDK API yet"),
+                "{message}"
+            );
+            assert!(
+                message.contains("Check for a VODKA update") && message.contains("launcher.log"),
+                "{message}"
+            );
+            assert!(
+                !message.contains("beside the title") && !message.contains("missing that GDK/runtime DLL"),
                 "{message}"
             );
             assert!(!message.contains("internal VODKA error"), "{message}");

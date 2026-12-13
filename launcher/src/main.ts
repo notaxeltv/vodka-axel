@@ -540,12 +540,12 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     }
   }
   if (/unimplemented import/i.test(raw)) {
+    // HLE gaps are not a wrong game folder — open logs / retry, not Choose Folder.
     return {
       text: raw,
       actions: [
-        { label: 'Choose Folder', action: 'notice-pick-game', primary: true },
-        { label: t('Open PC Setup'), action: 'notice-open-setup' },
-        logs,
+        { label: t('Open Logs Folder'), action: 'open-logs', primary: true },
+        { label: t('Play again'), action: 'play-anyway' },
       ],
     }
   }

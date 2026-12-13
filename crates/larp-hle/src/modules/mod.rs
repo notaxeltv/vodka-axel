@@ -16,6 +16,7 @@ pub mod dsp;
 pub mod dstorage;
 pub mod files;
 pub mod gameinput;
+pub mod httpclient;
 pub mod kernel;
 pub mod lifecycle;
 pub mod media;
@@ -54,6 +55,7 @@ pub(crate) fn all() -> Vec<HleModule> {
         files::module(),
         lifecycle::module(),
         net::module(),
+        httpclient::module(),
         placement::module(),
         waits::module(),
         xmem::module(),
