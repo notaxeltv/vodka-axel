@@ -537,6 +537,28 @@ test('startup recovery renders localized notices and opens only the relevant des
   const gpuHangNoAsync = state.refineFailureNotice({ message: 'GPU failure (0x887A0005)', startupError: null })
   assert.ok(!gpuHangNoAsync.actions.some(a => a.action === 'disable-async-compute'))
   state.config.launch.asyncCompute = true
+  state.settingValue = key => {
+    if (key === 'frame_generation') return '2x'
+    if (key === 'ray_reconstruction') return 'on'
+    if (key === 'upscaler_mode') return 'quality'
+    if (key === 'texture_detail') return 'default'
+    return 'off'
+  }
+  const gpuHangMitigations = state.refineFailureNotice({ message: 'GPU failure (0x887A0005)', startupError: null })
+  assert.ok(gpuHangMitigations.actions.some(a => a.action === 'disable-frame-generation'))
+  assert.ok(gpuHangMitigations.actions.some(a => a.action === 'disable-ray-reconstruction'))
+  assert.ok(gpuHangMitigations.actions.some(a => a.action === 'set-upscaler-balanced'))
+  assert.ok(gpuHangMitigations.actions.some(a => a.action === 'set-texture-2-levels-down'))
+  state.settingValue = () => 'off'
+  state.config.launch.useMfgUnlocker = true
+  const accessViolation = state.refineFailureNotice({
+    message: 'Crash (0xC0000005 access violation): try Frame Generation Off.',
+    startupError: null,
+  })
+  assert.equal(accessViolation.actions[0].action, 'disable-frame-generation')
+  assert.equal(accessViolation.actions[0].primary, true)
+  assert.ok(accessViolation.actions.some(a => a.action === 'disable-mfg-unlocker'))
+  state.config.launch.useMfgUnlocker = false
   state.setupChecks = [{ id: 'gpupref', fix: true, detail: 'This PC has more than one GPU.' }]
   const bare409 = state.refineFailureNotice({ message: 'internal VODKA error: 0xc0000409', startupError: null })
   assert.equal(bare409.actions[0].action, 'setup-gpupref')

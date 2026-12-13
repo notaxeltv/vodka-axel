@@ -1187,4 +1187,9 @@ export default {
   "Frame Generation with VSync Off still benefits from Allow tearing for lower input delay.": "Com Frame Generation e VSync Off, Allow tearing ainda reduz a latência de entrada.",
   "Turn on Allow tearing": "Ativar Allow tearing",
   "Allow tearing On": "Allow tearing ativado",
+  "Set Upscaler to Balanced": "Definir Upscaler como Balanced",
+  "Set Texture Detail −2": "Definir detalhes das texturas −2",
+  "Upscaler Balanced": "Upscaler Balanced",
+  "Texture Detail −2": "Detalhes das texturas −2",
+  "Under 7 GB VRAM, Texture Detail −2 levels avoids black/blurry textures and Out of VRAM crashes.": "Com menos de 7 GB de VRAM, detalhes das texturas −2 evita texturas pretas/borradas e crashes Out of VRAM.",
 } satisfies Record<string, string>

@@ -1400,4 +1400,9 @@ export default {
   "Frame Generation with VSync Off still benefits from Allow tearing for lower input delay.": "프레임 생성 + VSync Off에서도 Allow tearing을 켜면 입력 지연이 더 줄어듭니다.",
   "Turn on Allow tearing": "Allow tearing 켜기",
   "Allow tearing On": "Allow tearing 켜짐",
+  "Set Upscaler to Balanced": "업스케일러를 Balanced로 설정",
+  "Set Texture Detail −2": "텍스처 세부 묘사 −2로 설정",
+  "Upscaler Balanced": "Upscaler Balanced",
+  "Texture Detail −2": "텍스처 세부 묘사 −2",
+  "Under 7 GB VRAM, Texture Detail −2 levels avoids black/blurry textures and Out of VRAM crashes.": "VRAM 7 GB 미만에서는 텍스처 세부 묘사 −2가 검거나 흐린 텍스처와 Out of VRAM 크래시를 줄입니다.",
 } satisfies Record<string, string>

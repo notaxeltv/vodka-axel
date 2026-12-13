@@ -674,6 +674,16 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       ],
     }
   }
+  if (/Crash \(0xC0000005 access violation\)/i.test(raw)) {
+    const avActions: NoticeAction[] = [
+      { label: t('Turn off Frame Generation'), action: 'disable-frame-generation', primary: true },
+    ]
+    if (config.launch.useMfgUnlocker) {
+      avActions.push({ label: t('Turn off built-in MFG-Unlocker'), action: 'disable-mfg-unlocker' })
+    }
+    avActions.push(logs)
+    return { text: raw, actions: avActions }
+  }
   if (/inside game code/i.test(raw) || /restore unmodified.*\.rpf/i.test(raw)) {
     const crashActions: NoticeAction[] = [
       { label: t('Turn off Frame Generation'), action: 'disable-frame-generation', primary: true },
@@ -817,6 +827,22 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     const vramActions: NoticeAction[] = []
     if (config.launch.console === 'series-x') {
       vramActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
+    }
+    if (fg !== 'off' && fg !== 'default' && fg !== '0') {
+      vramActions.push({
+        label: t('Turn off Frame Generation'),
+        action: 'disable-frame-generation',
+        primary: vramActions.length === 0,
+      })
+    }
+    if (rr === 'on') {
+      vramActions.push({ label: t('Turn off Ray Reconstruction'), action: 'disable-ray-reconstruction' })
+    }
+    if (mode === 'native' || mode === 'ultra quality' || mode === 'quality') {
+      vramActions.push({ label: t('Set Upscaler to Balanced'), action: 'set-upscaler-balanced' })
+    }
+    if (tex === 'default' || tex === 'full' || tex === '0') {
+      vramActions.push({ label: t('Set Texture Detail −2'), action: 'set-texture-2-levels-down' })
     }
     vramActions.push({
       label: t('Open Graphics Settings'),
@@ -2095,6 +2121,32 @@ function renderGpuCrashDiagnosticsBannerOnPlay(): string {
     </div>`
 }
 
+function lowVramTextureIsHigh(): boolean {
+  const vram = vramGiB()
+  if (!(vram > 0 && vram < 7)) return false
+  const tex = String(settingValue('texture_detail') ?? 'default').toLowerCase()
+  return tex !== '1 level down' && tex !== '2 levels down'
+}
+
+function renderLowVramTextureBannerOnPlay(): string {
+  if (!lowVramTextureIsHigh()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Texture Detail')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'Under 7 GB VRAM, Texture Detail −2 levels avoids black/blurry textures and Out of VRAM crashes.',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="set-texture-2-levels-down">${tx('Set Texture Detail −2')}</button>
+      </div>
+    </div>`
+}
+
 function renderInt8FgBannerOnPlay(): string {
   if (!midVramInt8FgIsRisky()) return ''
   return `
@@ -2578,6 +2630,7 @@ function renderQuickGraphicsInner(): string {
     ${renderSubrenderBannerOnPlay()}
     ${renderMidVram4kBannerOnPlay()}
     ${renderGpuCrashDiagnosticsBannerOnPlay()}
+    ${renderLowVramTextureBannerOnPlay()}
     ${renderInt8FgBannerOnPlay()}
     ${renderRayReconstructionBannerOnPlay()}
     ${renderUltrawideBannerOnPlay()}
@@ -5565,6 +5618,20 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       pendingSettingWrites.ray_reconstruction = 'off'
       values.ray_reconstruction = 'off'
       await flushSettingWrites(t('Ray Reconstruction Off'))
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'set-upscaler-balanced':
+      pendingSettingWrites.upscaler_mode = 'balanced'
+      values.upscaler_mode = 'balanced'
+      await flushSettingWrites(t('Upscaler Balanced'))
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'set-texture-2-levels-down':
+      pendingSettingWrites.texture_detail = '2 levels down'
+      values.texture_detail = '2 levels down'
+      await flushSettingWrites(t('Texture Detail −2'))
       refreshSettingsViewPreservingFocus()
       updateQuickGraphics()
       break

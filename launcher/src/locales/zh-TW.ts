@@ -1428,4 +1428,9 @@ export default {
   "Frame Generation with VSync Off still benefits from Allow tearing for lower input delay.": "在開啟幀生成且關閉垂直同步時，允許畫面撕裂仍可進一步降低輸入延遲。",
   "Turn on Allow tearing": "開啟允許畫面撕裂",
   "Allow tearing On": "已開啟允許畫面撕裂",
+  "Set Upscaler to Balanced": "將超解析度設為 Balanced",
+  "Set Texture Detail −2": "將材質細節設為 −2",
+  "Upscaler Balanced": "超解析度 Balanced",
+  "Texture Detail −2": "材質細節 −2",
+  "Under 7 GB VRAM, Texture Detail −2 levels avoids black/blurry textures and Out of VRAM crashes.": "顯示記憶體不足 7 GB 時，材質細節 −2 可避免材質變黑/模糊以及記憶體不足當機。",
 } satisfies Record<string, string>
