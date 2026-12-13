@@ -3908,6 +3908,7 @@ async function refreshPcChecks(): Promise<void> {
       upscaler: settingValue('upscaler'),
       upscalerMode: settingValue('upscaler_mode'),
       frameGeneration: settingValue('frame_generation'),
+      frameGenerator: settingValue('frame_generator'),
     })
   } catch (error) {
     setNotice(error, true)

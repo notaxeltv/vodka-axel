@@ -73,6 +73,73 @@ pub fn recommended_preset(vram_gb: f64) -> Option<(&'static str, &'static str)> 
     }
 }
 
+/// RTX 50 has native DLSS Multi Frame Generation; the legacy unlocker is not needed.
+pub fn needs_mfg_unlocker(vendor: u32, gpu_name: &str) -> bool {
+    if vendor != 0x10de {
+        return false;
+    }
+    let lower = gpu_name.to_ascii_lowercase();
+    if lower.contains("rtx 50") || lower.contains("rtx50") {
+        return false;
+    }
+    // Digits after "rtx" that start with 5 (RTX 5090, RTX50, etc.).
+    if let Some(after) = lower.split("rtx").nth(1) {
+        let digits: String = after
+            .chars()
+            .skip_while(|c| !c.is_ascii_digit())
+            .take_while(|c| c.is_ascii_digit())
+            .collect();
+        if digits.starts_with('5') {
+            return false;
+        }
+    }
+    true
+}
+
+/// NVIDIA: no FSR/XeSS; Intel: no DLSS/FSR and FG generator XeSS; else: no DLSS upscaler /
+/// DLSS generator while Frame Generation is on. Mirrors frontend `graphicsStackFamilyDrift`.
+pub fn stack_family_matches(
+    vendor: u32,
+    upscaler: &str,
+    frame_generation: &str,
+    frame_generator: &str,
+) -> bool {
+    let up = upscaler.trim().to_ascii_lowercase();
+    let generator = frame_generator.trim().to_ascii_lowercase();
+    let fg = frame_generation.trim().to_ascii_lowercase();
+    let fg_on = !fg.is_empty() && fg != "off" && fg != "default";
+
+    match vendor {
+        0x10de => {
+            if up == "fsr" || up == "xess" {
+                return false;
+            }
+            if fg_on && generator != "dlss" && generator != "default" {
+                return false;
+            }
+            true
+        }
+        0x8086 => {
+            if up == "dlss" || up == "fsr" {
+                return false;
+            }
+            if fg_on && generator != "xess" && generator != "default" {
+                return false;
+            }
+            true
+        }
+        _ => {
+            if up == "dlss" {
+                return false;
+            }
+            if fg_on && generator == "dlss" {
+                return false;
+            }
+            true
+        }
+    }
+}
+
 pub fn preset_matches(
     want_console: &str,
     want_texture: &str,
@@ -84,6 +151,12 @@ pub fn preset_matches(
     frame_generation: &str,
     prepare_mode: &str,
     lazy_pipelines: bool,
+    frame_generator: &str,
+    vendor: u32,
+    gpu_name: &str,
+    logical_cores: usize,
+    subrender_workers: u8,
+    use_mfg_unlocker: bool,
 ) -> bool {
     if console != want_console {
         return false;
@@ -109,6 +182,16 @@ pub fn preset_matches(
         if fg == "3x" || fg == "4x" {
             return false;
         }
+    }
+    if logical_cores >= 16 && subrender_workers < 8 {
+        return false;
+    }
+    // MFG-Unlocker is an NVIDIA-only Apply/Play concern (skip on RTX 50).
+    if vendor == 0x10de && needs_mfg_unlocker(vendor, gpu_name) != use_mfg_unlocker {
+        return false;
+    }
+    if !stack_family_matches(vendor, upscaler, frame_generation, frame_generator) {
+        return false;
     }
     true
 }
@@ -444,6 +527,9 @@ fn check_preset(
     frame_generation: &str,
     prepare_mode: &str,
     lazy_pipelines: bool,
+    frame_generator: &str,
+    subrender_workers: u8,
+    use_mfg_unlocker: bool,
 ) -> Option<Check> {
     let (want_console, want_texture) = recommended_preset(facts.vram_gb)?;
     let title = "Settings for your VRAM";
@@ -458,6 +544,12 @@ fn check_preset(
         frame_generation,
         prepare_mode,
         lazy_pipelines,
+        frame_generator,
+        facts.vendor,
+        &facts.gpu,
+        facts.logical_cores,
+        subrender_workers,
+        use_mfg_unlocker,
     );
     let wanted = if want_console == "series-x" {
         match facts.vendor {
@@ -927,6 +1019,7 @@ pub fn run_checks(
     upscaler: &str,
     upscaler_mode: &str,
     frame_generation: &str,
+    frame_generator: &str,
 ) -> Vec<Check> {
     let facts = facts();
     let procs = processes();
@@ -942,6 +1035,9 @@ pub fn run_checks(
         frame_generation,
         &config.launch.prepare_mode,
         config.launch.lazy_pipelines,
+        frame_generator,
+        config.launch.subrender_workers,
+        config.launch.use_mfg_unlocker,
     ));
     checks.push(check_pagefile(&facts));
     if let Some(reason) = crate::cpu::incompatibility(exe) {
@@ -1135,51 +1231,142 @@ mod tests {
         assert_eq!(recommended_preset(0.0), None);
     }
 
+    /// NVIDIA RTX 40 defaults that satisfy family / workers / MFG so existing tests stay focused.
+    fn nvidia_match(
+        want_console: &str,
+        want_texture: &str,
+        console: &str,
+        texture: &str,
+        vram_gb: f64,
+        upscaler: &str,
+        upscaler_mode: &str,
+        frame_generation: &str,
+        prepare_mode: &str,
+        lazy_pipelines: bool,
+    ) -> bool {
+        preset_matches(
+            want_console,
+            want_texture,
+            console,
+            texture,
+            vram_gb,
+            upscaler,
+            upscaler_mode,
+            frame_generation,
+            prepare_mode,
+            lazy_pipelines,
+            "dlss",
+            0x10de,
+            "GeForce RTX 4090",
+            8,
+            8,
+            true,
+        )
+    }
+
     #[test]
     fn series_x_native_mismatches_on_12gb() {
-        assert!(preset_matches(
+        assert!(nvidia_match(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false
         ));
-        assert!(!preset_matches(
+        assert!(!nvidia_match(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "native", "", "full", false
         ));
-        assert!(!preset_matches(
+        assert!(!nvidia_match(
             "series-x", "default", "series-x", "default", 12.0, "fsr", "native", "2x", "full", false
         ));
-        assert!(preset_matches(
+        assert!(nvidia_match(
             "series-x", "default", "series-x", "default", 12.0, "off", "native", "2x", "full", false
         ));
-        assert!(preset_matches(
+        assert!(nvidia_match(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "", "2x", "full", false
         ));
-        assert!(preset_matches(
+        assert!(nvidia_match(
             "series-x", "default", "series-x", "default", 16.0, "dlss", "native", "2x", "full", false
         ));
     }
 
     #[test]
     fn series_x_high_fg_mismatches_on_12gb() {
-        assert!(!preset_matches(
+        assert!(!nvidia_match(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "3x", "full", false
         ));
-        assert!(!preset_matches(
+        assert!(!nvidia_match(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "4x", "full", false
         ));
-        assert!(preset_matches(
+        assert!(nvidia_match(
             "series-x", "default", "series-x", "default", 16.0, "dlss", "quality", "4x", "full", false
         ));
     }
 
     #[test]
     fn prepare_and_lazy_must_match_recommendation() {
-        assert!(!preset_matches(
+        assert!(!nvidia_match(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "fast", false
         ));
-        assert!(!preset_matches(
+        assert!(!nvidia_match(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", true
         ));
-        assert!(preset_matches(
+        assert!(nvidia_match(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false
+        ));
+    }
+
+    #[test]
+    fn workers_mfg_and_family_must_match() {
+        assert!(!needs_mfg_unlocker(0x1002, "Radeon RX 7900 XTX"));
+        assert!(needs_mfg_unlocker(0x10de, "GeForce RTX 4090"));
+        assert!(!needs_mfg_unlocker(0x10de, "GeForce RTX 5090"));
+        assert!(!needs_mfg_unlocker(0x10de, "NVIDIA GeForce RTX 5070 Ti"));
+        assert!(!needs_mfg_unlocker(0x10de, "GeForce RTX 50"));
+        assert!(!needs_mfg_unlocker(0x10de, "GeForce RTX50"));
+
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 4090", 16, 4, true,
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 4090", 16, 8, true,
+        ));
+
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, false,
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 5090", 8, 8, false,
+        ));
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 5090", 8, 8, true,
+        ));
+
+        assert!(!stack_family_matches(0x10de, "fsr", "2x", "fsr"));
+        assert!(!stack_family_matches(0x10de, "xess", "off", "dlss"));
+        assert!(stack_family_matches(0x10de, "dlss", "2x", "dlss"));
+        assert!(!stack_family_matches(0x8086, "dlss", "2x", "dlss"));
+        assert!(!stack_family_matches(0x8086, "fsr", "2x", "fsr"));
+        assert!(stack_family_matches(0x8086, "xess", "2x", "xess"));
+        assert!(!stack_family_matches(0x1002, "dlss", "2x", "dlss"));
+        assert!(stack_family_matches(0x1002, "fsr", "2x", "fsr"));
+
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "fsr", "quality", "2x", "full", false,
+            "fsr", 0x10de, "GeForce RTX 4090", 8, 8, true,
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "xess", "quality", "2x", "full", false,
+            "xess", 0x8086, "Intel Arc A770", 8, 8, false,
+        ));
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "fsr", "quality", "2x", "full", false,
+            "fsr", 0x8086, "Intel Arc A770", 8, 8, false,
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "fsr", "quality", "2x", "full", false,
+            "fsr", 0x1002, "Radeon RX 7900 XTX", 8, 8, true,
         ));
     }
 
