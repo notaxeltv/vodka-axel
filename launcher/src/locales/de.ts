@@ -31,6 +31,7 @@ export default {
   "Choose a save folder separate from the current VODKA saves.": "Wähle einen Ordner, der vom aktuellen VODKA-Spielstandordner getrennt ist.",
   "Backup already exists. Please retry the import.": "Es gibt bereits eine Sicherung. Versuche den Import erneut.",
   "Unusable save containers: {0}. Choose another backup.": "Diese Speicherdaten sind nicht lesbar: {0}. Wähle eine andere Sicherung.",
+  "Known engine fault at the title screen (0xC0000005 at +0x56edab). Click Play again. If it keeps happening, share launcher.log (Console → Open Logs Folder).": "Bekannter Engine-Fehler am Titelbildschirm (0xC0000005 bei +0x56edab). Klicke erneut auf Spielen. Wenn es weiter passiert, teile launcher.log (Konsole → Protokollordner öffnen).",
   "AMD shader compiler crashed (0xC0000005). Update your Radeon driver. If it happens again, share launcher.log.": "Der AMD-Shader-Compiler ist abgestürzt (0xC0000005). Aktualisiere deinen Radeon-Treiber. Teile bei einem erneuten Absturz die Datei launcher.log.",
   "Crash (0xC0000005 in AMD shader compiler): Update your AMD Radeon driver, try Series S, and share launcher.log if the crash repeats.": "Absturz im AMD-Shader-Compiler (0xC0000005). Aktualisiere deinen AMD Radeon-Treiber und probiere das Profil Series S aus. Teile bei einem erneuten Absturz die Datei launcher.log.",
   "Choose a data folder with a regular saves directory: {0}": "Wähle einen Datenordner mit einem normalen Unterordner namens „saves“: {0}",

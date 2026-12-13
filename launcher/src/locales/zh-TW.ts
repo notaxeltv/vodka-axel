@@ -28,6 +28,7 @@ export default {
   "Choose a save folder separate from the current VODKA saves.": "請選擇與目前 VODKA 存檔資料夾相互獨立的存檔資料夾。",
   "Backup already exists. Please retry the import.": "備份已存在。請重新匯入。",
   "Unusable save containers: {0}. Choose another backup.": "無法讀取以下存檔資料：{0}。請選擇其他備份。",
+  "Known engine fault at the title screen (0xC0000005 at +0x56edab). Click Play again. If it keeps happening, share launcher.log (Console → Open Logs Folder).": "標題畫面的已知引擎故障（0xC0000005，偏移 +0x56edab）。請再次按「遊玩」。若反覆出現，請分享 launcher.log（主控台 → 開啟記錄資料夾）。",
   "AMD shader compiler crashed (0xC0000005). Update your Radeon driver. If it happens again, share launcher.log.": "AMD 著色器編譯器當機（0xC0000005）。請更新 Radeon 驅動程式。若再次當機，請分享 launcher.log。",
   "Crash (0xC0000005 in AMD shader compiler): Update your AMD Radeon driver, try Series S, and share launcher.log if the crash repeats.": "AMD 著色器編譯器當機（0xC0000005）。請更新 AMD Radeon 驅動程式，並試用 Series S 設定檔。若再次當機，請分享 launcher.log。",
   "Choose a data folder with a regular saves directory: {0}": "請選擇含有名為 saves 的一般資料夾的資料目錄：{0}",

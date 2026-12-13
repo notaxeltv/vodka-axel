@@ -1466,6 +1466,8 @@ fn diagnose_run_with(
         0xC000_0005 => {
             if matches!(game_offset, Some(0x2215c35 | 0x23cf683)) {
                 "30-Second Hang Watchdog (0xC0000005): A game frame or shader/pipeline compile stalled for over 30s. Click Play again — compiled shaders are already saved. If it happens mid-game, close heavy background apps and check crashes.log.".into()
+            } else if game_offset == Some(0x56edab) {
+                "Known engine fault at the title screen (0xC0000005 at +0x56edab). Click Play again. If it keeps happening, share launcher.log (Console → Open Logs Folder).".into()
             } else if module == "amdxc64.dll" {
                 "Crash (0xC0000005 in AMD shader compiler): Update your AMD Radeon driver, try Series S, and share launcher.log if the crash repeats.".into()
             } else if matches!(module, "nvwgf2umx.dll" | "sl.interposer.dll") || module.contains("mfgunlocker") {
@@ -1896,6 +1898,16 @@ mod tests {
         let (message, hint) = diagnose();
         assert!(message.contains("os error 1455"));
         assert_eq!(hint, None);
+    }
+
+    #[test]
+    fn title_screen_offset_56edab_avoids_pagefile_rpf_advice() {
+        let tail = "unhandled exception 0xc0000005 at larp-image-test.dll+0x56edab";
+        let message = diagnose_run(Kind::Play, Some(0xC000_0005_u32 as i32), None, tail);
+        assert!(message.contains("Known engine fault"), "{message}");
+        assert!(!message.contains("System Managed"), "{message}");
+        assert!(!message.contains("packs.rpf"), "{message}");
+        assert!(!message.contains("inside game code"), "{message}");
     }
 
     #[test]

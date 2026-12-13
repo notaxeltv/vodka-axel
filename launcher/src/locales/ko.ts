@@ -28,6 +28,7 @@ export default {
   "Choose a save folder separate from the current VODKA saves.": "현재 VODKA 세이브 폴더와 분리된 세이브 폴더를 선택하세요.",
   "Backup already exists. Please retry the import.": "백업이 이미 있습니다. 가져오기를 다시 시도하세요.",
   "Unusable save containers: {0}. Choose another backup.": "다음 저장 데이터를 읽을 수 없습니다: {0}. 다른 백업을 선택하세요.",
+  "Known engine fault at the title screen (0xC0000005 at +0x56edab). Click Play again. If it keeps happening, share launcher.log (Console → Open Logs Folder).": "타이틀 화면의 알려진 엔진 오류(0xC0000005, +0x56edab). 다시 플레이를 클릭하세요. 반복되면 launcher.log를 공유하세요(콘솔 → 로그 폴더 열기).",
   "AMD shader compiler crashed (0xC0000005). Update your Radeon driver. If it happens again, share launcher.log.": "AMD 셰이더 컴파일러가 비정상 종료되었습니다(0xC0000005). Radeon 드라이버를 업데이트하세요. 문제가 반복되면 launcher.log 파일을 공유하세요.",
   "Crash (0xC0000005 in AMD shader compiler): Update your AMD Radeon driver, try Series S, and share launcher.log if the crash repeats.": "AMD 셰이더 컴파일러 충돌(0xC0000005). AMD Radeon 드라이버를 업데이트하고 Series S 프로필을 사용해 보세요. 문제가 반복되면 launcher.log 파일을 공유하세요.",
   "Choose a data folder with a regular saves directory: {0}": "saves라는 일반 폴더가 있는 데이터 폴더를 선택하세요: {0}",

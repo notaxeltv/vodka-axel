@@ -31,6 +31,7 @@ export default {
   "Choose a save folder separate from the current VODKA saves.": "VODKA’nın şu anda kullandığı kayıt klasöründen ayrı bir klasör seçin.",
   "Backup already exists. Please retry the import.": "Yedek zaten var. İçe aktarmayı yeniden deneyin.",
   "Unusable save containers: {0}. Choose another backup.": "Şu kayıt verileri okunamıyor: {0}. Başka bir yedek seçin.",
+  "Known engine fault at the title screen (0xC0000005 at +0x56edab). Click Play again. If it keeps happening, share launcher.log (Console → Open Logs Folder).": "Başlık ekranında bilinen motor hatası (0xC0000005, +0x56edab). Yeniden Oyna’ya tıklayın. Tekrarlanırsa launcher.log dosyasını paylaşın (Konsol → Günlük klasörünü aç).",
   "AMD shader compiler crashed (0xC0000005). Update your Radeon driver. If it happens again, share launcher.log.": "AMD shader derleyicisi çöktü (0xC0000005). Radeon sürücünüzü güncelleyin. Sorun tekrarlanırsa launcher.log dosyasını paylaşın.",
   "Crash (0xC0000005 in AMD shader compiler): Update your AMD Radeon driver, try Series S, and share launcher.log if the crash repeats.": "AMD shader derleyicisi çöktü (0xC0000005). AMD Radeon sürücünüzü güncelleyin ve Series S profilini deneyin. Sorun tekrarlanırsa launcher.log dosyasını paylaşın.",
   "Choose a data folder with a regular saves directory: {0}": "“saves” adlı normal bir klasör içeren bir veri klasörü seçin: {0}",
