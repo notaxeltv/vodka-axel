@@ -470,6 +470,23 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.equal(nvidiaFgCrash.actions[0].action, 'disable-mfg-unlocker')
   assert.equal(nvidiaFgCrash.actions[0].primary, true)
   assert.ok(nvidiaFgCrash.actions.some(a => a.action === 'disable-frame-generation'))
+  const heap = state.refineFailureNotice({
+    message: 'Heap corruption (0xC0000374): overlays or Frame Generation can corrupt the process heap.',
+    startupError: null,
+  })
+  assert.equal(heap.actions[0].action, 'disable-frame-generation')
+  assert.equal(heap.actions[0].primary, true)
+  assert.ok(heap.actions.some(a => a.action === 'open-logs'))
+  state.setupChecks = [{ id: 'overlays', status: 'warn', detail: 'Discord overlay is running.' }]
+  const heapOverlays = state.refineFailureNotice({
+    message: 'Heap corruption (0xC0000374): overlays or Frame Generation can corrupt the process heap.',
+    startupError: null,
+  })
+  assert.equal(heapOverlays.actions[0].action, 'disable-frame-generation')
+  assert.equal(heapOverlays.actions[0].primary, true)
+  assert.ok(heapOverlays.actions.some(a => a.action === 'open-logs'))
+  assert.ok(heapOverlays.actions.some(a => a.action === 'notice-open-setup'))
+  state.setupChecks = []
   const gameCode = state.refineFailureNotice({
     message: 'Crash (0xC0000005 inside game code): restore unmodified .rpf files.',
     startupError: null,

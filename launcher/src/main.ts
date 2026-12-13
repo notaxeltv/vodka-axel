@@ -1,4 +1,5 @@
 import {
+  graphicsStackFamilyDrift,
   graphicsStackMatches,
   isMidVramDesktop,
   midVramInt8FrameGenRisky,
@@ -2054,6 +2055,95 @@ function renderUltrawideBannerOnPlay(): string {
   return ''
 }
 
+function nativeQualityCopy(): string {
+  const kind = gpuKind()
+  if (kind === 'nvidia') return 'Native/DLAA on Series X is tight on ~12 GB cards (e.g. RTX 3080). Prefer DLSS Quality.'
+  if (kind === 'intel') return 'Native upscaling on Series X is tight on ~12 GB cards. Prefer XeSS Quality.'
+  return 'Native upscaling on Series X is tight on ~12 GB cards. Prefer FSR Quality.'
+}
+
+function nativeQualityCta(): string {
+  const kind = gpuKind()
+  if (kind === 'nvidia') return 'Switch to DLSS Quality'
+  if (kind === 'intel') return 'Switch to XeSS Quality'
+  return 'Switch to FSR Quality'
+}
+
+function familyDriftIsActive(): boolean {
+  return graphicsStackFamilyDrift({
+    kind: gpuKind(),
+    upscaler: settingValue('upscaler'),
+    frameGeneration: settingValue('frame_generation'),
+    frameGenerator: settingValue('frame_generator'),
+  })
+}
+
+function familyDriftCopy(): string {
+  const kind = gpuKind()
+  if (kind === 'nvidia') return 'Use DLSS frame generation for smoother motion on RTX cards.'
+  if (kind === 'intel') return 'Use XeSS Quality with 2× frame generation on Intel Arc.'
+  if (kind === 'amd') return 'Use FSR on Radeon. DLSS requires an NVIDIA RTX card.'
+  return 'Try FSR Quality with 2× frame generation on AMD or Intel.'
+}
+
+function familyDriftCta(): string {
+  const kind = gpuKind()
+  if (kind === 'nvidia') return 'Apply RTX preset'
+  if (kind === 'intel') return 'Apply XeSS 2× Setup'
+  return 'Apply FSR 2× Setup'
+}
+
+function renderNativeBannerOnPlay(): string {
+  if (!seriesXNativeIsRisky()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Upscaler')}</strong>
+          <span class="mfg-inline-sub">${tx(nativeQualityCopy())}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx(nativeQualityCta())}</button>
+      </div>
+    </div>`
+}
+
+function renderFg34BannerOnPlay(): string {
+  if (!seriesXHighFgIsRisky()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Frame generation')}</strong>
+          <span class="mfg-inline-sub">${tx('Frame Generation 3×/4× is heavy on ~12 GB Series X. Prefer 2×.')}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx('Switch to FG 2×')}</button>
+      </div>
+    </div>`
+}
+
+function renderFamilyDriftBannerOnPlay(): string {
+  if (!familyDriftIsActive()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Graphics not tuned for this PC')}</strong>
+          <span class="mfg-inline-sub">${tx(familyDriftCopy())}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx(familyDriftCta())}</button>
+      </div>
+    </div>`
+}
+
 function renderHdrBannerOnPlay(): string {
   if (settingValue('hdr') !== 'on') return ''
   return `
@@ -2288,6 +2378,9 @@ function renderQuickGraphicsInner(): string {
     ${renderInt8FgBannerOnPlay()}
     ${renderRayReconstructionBannerOnPlay()}
     ${renderUltrawideBannerOnPlay()}
+    ${renderNativeBannerOnPlay()}
+    ${renderFg34BannerOnPlay()}
+    ${renderFamilyDriftBannerOnPlay()}
     ${renderHdrBannerOnPlay()}
     ${renderNativeModsBannerOnPlay()}
     ${renderDualSenseBannerOnPlay()}
@@ -2428,6 +2521,17 @@ function renderTitleSettingRow(def: Definition): string {
       ? 'Series S DLAA requires DLSS and a resolution up to 2560×1440.'
       : friendlyDescriptions[def.key] ?? def.description
 
+  let extraAction = ''
+  if (def.key === 'upscaler_mode' && seriesXNativeIsRisky()) {
+    extraAction = `<button type="button" class="btn sm" data-action="apply-best-preset"><span>${tx(nativeQualityCta())}</span></button>`
+  }
+  if (def.key === 'frame_generation' && seriesXHighFgIsRisky()) {
+    extraAction = `<button type="button" class="btn sm" data-action="apply-best-preset"><span>${tx('Switch to FG 2×')}</span></button>`
+  }
+  if (def.key === 'upscaler' && familyDriftIsActive()) {
+    extraAction = `<button type="button" class="btn sm" data-action="apply-best-preset"><span>${tx(familyDriftCta())}</span></button>`
+  }
+
   let controlHtml = ''
   let cellClass = 'setting-control-cell'
 
@@ -2486,7 +2590,7 @@ function renderTitleSettingRow(def: Definition): string {
         <button type="button" class="btn sm icon-only ghost revert-btn"
           data-revert-kind="${isRes ? 'option' : 'setting'}" data-revert-key="${esc(def.key)}"
           title="${tx('Reset {0}', t(def.label))}" aria-label="${tx('Reset {0}', t(def.label))}"${dim.disabled ? ' disabled' : ''}>${icons.revert}</button>
-        ${controlHtml}
+        ${controlHtml}${extraAction}
       </div>
     </div>`
 }
@@ -2760,24 +2864,15 @@ function renderUltrawideRiskCallouts(): string {
 
 function renderMidVramRiskCallouts(): string {
   let html = ''
-  const kind = gpuKind()
   if (seriesXNativeIsRisky()) {
     html += `
     <div class="callout" role="note">
       <div class="callout-body">
         <span class="callout-icon">${icons.info}</span>
-        <p class="callout-text">${kind === 'nvidia'
-          ? tx('Native/DLAA on Series X is tight on ~12 GB cards (e.g. RTX 3080). Prefer DLSS Quality.')
-          : kind === 'intel'
-            ? tx('Native upscaling on Series X is tight on ~12 GB cards. Prefer XeSS Quality.')
-            : tx('Native upscaling on Series X is tight on ~12 GB cards. Prefer FSR Quality.')}</p>
+        <p class="callout-text">${tx(nativeQualityCopy())}</p>
       </div>
       <div class="callout-actions">
-        <button type="button" class="btn sm primary" data-action="apply-best-preset">${kind === 'nvidia'
-          ? tx('Switch to DLSS Quality')
-          : kind === 'intel'
-            ? tx('Switch to XeSS Quality')
-            : tx('Switch to FSR Quality')}</button>
+        <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx(nativeQualityCta())}</button>
       </div>
     </div>`
   }
