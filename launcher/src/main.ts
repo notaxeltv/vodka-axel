@@ -1,6 +1,7 @@
 import {
   graphicsStackMatches,
   isMidVramDesktop,
+  midVramRayReconstructionRisky,
   presetDriftFromState,
   recommendedGraphicsStack,
   recommendedPresetFromVram,
@@ -615,6 +616,8 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (tex === 'default' || tex === 'full' || tex === '0') tips.push(t('lower Texture Detail (-1 or -2)'))
     const fg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
     if (fg !== 'off' && fg !== 'default' && fg !== '0') tips.push(t('try Frame Generation Off'))
+    const rr = String(settingValue('ray_reconstruction') ?? '').toLowerCase()
+    if (rr === 'on') tips.push(t('turn off Ray Reconstruction'))
     const mode = String(settingValue('upscaler_mode') ?? '').toLowerCase()
     if (mode === 'native' || mode === 'ultra quality' || mode === 'quality') {
       tips.push(t('lower Upscaler Mode to Balanced or Performance'))
@@ -1933,6 +1936,14 @@ function seriesXHighFgIsRisky(): boolean {
   })
 }
 
+function midVramRrIsRisky(): boolean {
+  return midVramRayReconstructionRisky({
+    kind: gpuKind(),
+    vramGiB: vramGiB(),
+    rayReconstruction: settingValue('ray_reconstruction'),
+  })
+}
+
 function renderMidVramRiskCallouts(): string {
   let html = ''
   const kind = gpuKind()
@@ -1965,6 +1976,18 @@ function renderMidVramRiskCallouts(): string {
       </div>
       <div class="callout-actions">
         <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx('Switch to FG 2×')}</button>
+      </div>
+    </div>`
+  }
+  if (midVramRrIsRisky()) {
+    html += `
+    <div class="callout" role="note">
+      <div class="callout-body">
+        <span class="callout-icon">${icons.info}</span>
+        <p class="callout-text">${tx('Ray Reconstruction on ~10–12 GB NVIDIA (e.g. RTX 3080) often causes 0x887A0006 device removals. Prefer Off.')}</p>
+      </div>
+      <div class="callout-actions">
+        <button type="button" class="btn sm primary" data-action="disable-ray-reconstruction">${tx('Turn off Ray Reconstruction')}</button>
       </div>
     </div>`
   }
@@ -3860,6 +3883,10 @@ function queueRecommendedGraphics(kind = gpuKind()): void {
     pendingSettingWrites.reflex = stack.reflex
     values.reflex = stack.reflex
   }
+  if (kind === 'nvidia' && isMidVramDesktop(vramGiB())) {
+    pendingSettingWrites.ray_reconstruction = 'off'
+    values.ray_reconstruction = 'off'
+  }
 }
 
 function applyRecommendedNotice(): string {
@@ -4332,6 +4359,13 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     }
     case 'apply-best-preset':
       await applyBestPreset()
+      break
+    case 'disable-ray-reconstruction':
+      pendingSettingWrites.ray_reconstruction = 'off'
+      values.ray_reconstruction = 'off'
+      await flushSettingWrites(t('Ray Reconstruction Off'))
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
       break
     case 'play-anyway':
       presetDriftLaunchHinted = true

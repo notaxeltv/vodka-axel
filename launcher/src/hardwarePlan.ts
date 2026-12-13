@@ -85,6 +85,19 @@ export function seriesXHighFgRisky(params: {
   return fg === '3x' || fg === '4x'
 }
 
+/** Mid-VRAM NVIDIA + Ray Reconstruction On often device-removes (#782). */
+export function midVramRayReconstructionRisky(params: {
+  kind?: GpuKind
+  nvidia?: boolean
+  vramGiB: number
+  rayReconstruction: string
+}): boolean {
+  const kind = params.kind ?? (params.nvidia == null ? undefined : params.nvidia ? 'nvidia' : 'amd')
+  if (kind !== 'nvidia') return false
+  if (!isMidVramDesktop(params.vramGiB)) return false
+  return String(params.rayReconstruction ?? '').trim().toLowerCase() === 'on'
+}
+
 function stackKindFromParams(params: { kind?: GpuKind; nvidia?: boolean }): GpuKind | undefined {
   if (params.kind != null) return params.kind
   if (params.nvidia != null) return params.nvidia ? 'nvidia' : 'amd'

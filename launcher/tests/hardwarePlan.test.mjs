@@ -4,6 +4,7 @@ import {
   graphicsStackFamilyDrift,
   graphicsStackMatches,
   isMidVramDesktop,
+  midVramRayReconstructionRisky,
   presetDriftFromState,
   recommendedGraphicsStack,
   recommendedPresetFromVram,
@@ -58,6 +59,37 @@ test('seriesXHighFgRisky on mid-VRAM Series X', () => {
   assert.equal(seriesXHighFgRisky({ ...midVram, frameGeneration: '3x' }), true)
   assert.equal(seriesXHighFgRisky({ ...midVram, frameGeneration: '4x' }), true)
   assert.equal(seriesXHighFgRisky({ console: 'series-x', vramGiB: 16, frameGeneration: '4x' }), false)
+})
+
+test('midVramRayReconstructionRisky on ~10–12 GB NVIDIA (#782)', () => {
+  assert.equal(
+    midVramRayReconstructionRisky({ kind: 'nvidia', vramGiB: 12, rayReconstruction: 'on' }),
+    true,
+  )
+  assert.equal(
+    midVramRayReconstructionRisky({ nvidia: true, vramGiB: 10, rayReconstruction: 'on' }),
+    true,
+  )
+  assert.equal(
+    midVramRayReconstructionRisky({ kind: 'nvidia', vramGiB: 12, rayReconstruction: 'off' }),
+    false,
+  )
+  assert.equal(
+    midVramRayReconstructionRisky({ kind: 'amd', vramGiB: 12, rayReconstruction: 'on' }),
+    false,
+  )
+  assert.equal(
+    midVramRayReconstructionRisky({ nvidia: false, vramGiB: 12, rayReconstruction: 'on' }),
+    false,
+  )
+  assert.equal(
+    midVramRayReconstructionRisky({ kind: 'nvidia', vramGiB: 16, rayReconstruction: 'on' }),
+    false,
+  )
+  assert.equal(
+    midVramRayReconstructionRisky({ kind: 'nvidia', vramGiB: 8, rayReconstruction: 'on' }),
+    false,
+  )
 })
 
 test('graphicsStackMatches and family drift', () => {

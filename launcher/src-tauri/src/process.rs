@@ -1441,10 +1441,23 @@ fn diagnose_run(kind: Kind, code: Option<i32>, panic: Option<&str>, crash_tail: 
                 "Crash (0xC0000005 in AMD shader compiler): Update your AMD Radeon driver, try Series S, and share launcher.log if the crash repeats.".into()
             } else if matches!(module, "nvwgf2umx.dll" | "sl.interposer.dll") || module.contains("mfgunlocker") {
                 "Crash (0xC0000005 in NVIDIA / Frame Gen driver): Try turning off Built-in MFG-Unlocker or Frame Generation, and update your NVIDIA driver.".into()
-            } else if game_offset.is_some() {
-                "Crash (0xC0000005 inside game code): Check that your Windows pagefile is System Managed (at least 2x RAM) and verify your game .rpf files are not corrupted.".into()
+            } else if game_offset.is_some()
+                || (lower.contains("larp-image-") && lower.contains(".dll"))
+            {
+                // First-chance faults in game code still name larp-image-*.dll (#1484).
+                if lower.contains("mfg unlocker: not loaded")
+                    || lower.contains("dlss int8 provides frame generation")
+                {
+                    "Crash (0xC0000005 inside game code): Try Frame Generation Off or DLSS INT8 Off. Check that your Windows pagefile is System Managed (at least 2x RAM) and verify your game .rpf files are not corrupted.".into()
+                } else {
+                    "Crash (0xC0000005 inside game code): Check that your Windows pagefile is System Managed (at least 2x RAM) and verify your game .rpf files are not corrupted.".into()
+                }
+            } else if lower.contains("mfg unlocker: not loaded")
+                || lower.contains("dlss int8 provides frame generation")
+            {
+                "Crash (0xC0000005 access violation): Try Frame Generation Off or DLSS INT8 Off, ensure Windows pagefile is System Managed, and check crashes.log in Open Logs Folder.".into()
             } else {
-                "Crash (0xC0000005 access violation): Try disabling Built-in MFG-Unlocker in Settings -> Upscaling, ensure Windows pagefile is System Managed, and check crashes.log in Open Logs Folder.".into()
+                "Crash (0xC0000005 access violation): Try Frame Generation Off (or Built-in MFG-Unlocker Off if loaded), ensure Windows pagefile is System Managed, and check crashes.log in Open Logs Folder.".into()
             }
         }
         0xC000_0409 => {
@@ -2002,6 +2015,23 @@ mod tests {
         let message = diagnose_run(Kind::Shaders, Some(0xC000_0005_u32 as i32), None, "");
         assert!(message.contains("Prepare Shaders again"), "{message}");
         assert!(!message.contains("MFG"), "{message}");
+    }
+
+    #[test]
+    fn access_violation_respects_mfg_not_loaded() {
+        let code = Some(0xC000_0005_u32 as i32);
+        let tail = "MFG Unlocker: not loaded; DLSS INT8 provides frame generation\n\
+                    larp: first-chance exception 0xc0000005 at larp-image-b99f876b74d4a77f.dll+0x51c1bae \
+                    (read 0xffffffffffffffff: outside the address space)";
+        let message = diagnose_run(Kind::Play, code, None, tail);
+        assert!(
+            !message.contains("disabling Built-in MFG-Unlocker"),
+            "{message}"
+        );
+        assert!(
+            message.contains("Frame Generation Off") || message.contains("DLSS INT8 Off"),
+            "{message}"
+        );
     }
 
     #[test]
