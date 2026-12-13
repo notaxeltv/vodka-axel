@@ -4,6 +4,7 @@ import {
   isMidVramDesktop,
   midVramInt8FrameGenRisky,
   midVramRayReconstructionRisky,
+  midVramSeriesX4kRisky,
   presetDriftFromState,
   recommendedGraphicsStack,
   recommendedPresetFromVram,
@@ -3013,9 +3014,11 @@ function renderSubrenderBannerOnPlay(): string {
 }
 
 function midVramSeriesX4kIsRisky(): boolean {
-  if (config.launch.console !== 'series-x' || !isMidVramDesktop(vramGiB())) return false
-  const res = String(config.launch.resolution ?? '')
-  return res === '3840x2160' || res === '3840x2400'
+  return midVramSeriesX4kRisky({
+    console: config.launch.console,
+    vramGiB: vramGiB(),
+    resolution: String(config.launch.resolution ?? ''),
+  })
 }
 
 function renderMidVram4kBannerOnPlay(): string {
@@ -3497,6 +3500,7 @@ function presetDrift(): boolean {
     reflex: settingValue('reflex'),
     subrenderWorkers: config.launch.subrenderWorkers,
     logicalCores: hardware?.logicalCores,
+    resolution: String(config.launch.resolution ?? ''),
     ...(nvidia
       ? {
           useMfgUnlocker: config.launch.useMfgUnlocker,
@@ -3786,6 +3790,9 @@ function renderTitleSettingRow(def: Definition): string {
   if (def.key === 'reflex' && nvidiaFgWithoutReflex()) {
     extraAction = `<button type="button" class="btn sm" data-action="enable-reflex"><span>${tx('Turn on NVIDIA Reflex')}</span></button>`
   }
+  if (def.key === 'texture_detail' && lowVramTextureIsHigh()) {
+    extraAction = `<button type="button" class="btn sm" data-action="set-texture-2-levels-down"><span>${tx('Set Texture Detail −2')}</span></button>`
+  }
   if (isRes && midVramSeriesX4kIsRisky()) {
     extraAction = `<button type="button" class="btn sm" data-action="set-resolution-1440"><span>${tx('Set Resolution to 1440p')}</span></button>`
   }
@@ -3888,6 +3895,9 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
   }
   if (field.key === 'dlssInt8' && midVramInt8FgIsRisky()) {
     extraAction = `<button type="button" class="btn sm" data-action="disable-dlss-int8"><span>${tx('Turn off DLSS INT8')}</span></button>`
+  }
+  if (field.key === 'asyncCompute' && isMidVramDesktop(vramGiB()) && val === true) {
+    extraAction = `<button type="button" class="btn sm" data-action="disable-async-compute"><span>${tx('Turn off Async Compute')}</span></button>`
   }
   if (field.key === 'dsTriggers' && val === true && !dim.disabled) {
     desc = `${t(field.description)} ${t('In-game Vibration & Haptics Strength at 0 also mutes adaptive triggers. Keep it above 0.')}`
@@ -6051,13 +6061,12 @@ function applyHardwareLaunchTweaks(preset: { console: string; texture: string } 
     config.launch.console = preset.console
     launchChanged = true
   }
-  if (
-    preset?.console === 'series-x' &&
-    isMidVramDesktop(vramGiB()) &&
-    config.launch.resolution === 'default'
-  ) {
-    config.launch.resolution = '2560x1440'
-    launchChanged = true
+  if (preset?.console === 'series-x' && isMidVramDesktop(vramGiB())) {
+    const res = String(config.launch.resolution ?? '')
+    if (res === 'default' || res === '3840x2160' || res === '3840x2400') {
+      config.launch.resolution = '2560x1440'
+      launchChanged = true
+    }
   }
   if (hardware && hardware.logicalCores >= 16 && config.launch.subrenderWorkers < 8) {
     config.launch.subrenderWorkers = 8

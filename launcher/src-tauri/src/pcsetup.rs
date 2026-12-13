@@ -163,6 +163,7 @@ pub fn preset_matches(
     subrender_workers: u8,
     use_mfg_unlocker: bool,
     reflex: &str,
+    resolution: &str,
 ) -> bool {
     if console != want_console {
         return false;
@@ -186,6 +187,13 @@ pub fn preset_matches(
         }
         let fg = frame_generation.trim().to_ascii_lowercase();
         if fg == "3x" || fg == "4x" {
+            return false;
+        }
+    }
+    // Mid-VRAM Series X at 4K — prefer 1440p (mirrors frontend midVramSeriesX4kRisky).
+    if want_console == "series-x" && is_mid_vram_desktop(vram_gb) {
+        let res = resolution.trim();
+        if res == "3840x2160" || res == "3840x2400" {
             return false;
         }
     }
@@ -559,6 +567,7 @@ fn check_preset(
     subrender_workers: u8,
     use_mfg_unlocker: bool,
     reflex: &str,
+    resolution: &str,
 ) -> Option<Check> {
     let (want_console, want_texture) = recommended_preset(facts.vram_gb)?;
     let title = "Settings for your VRAM";
@@ -580,6 +589,7 @@ fn check_preset(
         subrender_workers,
         use_mfg_unlocker,
         reflex,
+        resolution,
     );
     let wanted = if want_console == "series-x" {
         match facts.vendor {
@@ -1161,6 +1171,7 @@ pub fn run_checks(
         config.launch.subrender_workers,
         config.launch.use_mfg_unlocker,
         reflex,
+        &config.launch.resolution,
     ));
     checks.push(check_pagefile(&facts));
     if let Some(reason) = crate::cpu::incompatibility(exe) {
@@ -1401,6 +1412,7 @@ mod tests {
             8,
             true,
             "on",
+            "2560x1440",
         )
     }
 
@@ -1427,7 +1439,27 @@ mod tests {
         ));
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, true, "off",
+            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, true, "off", "2560x1440",
+        ));
+    }
+
+    #[test]
+    fn series_x_4k_mismatches_on_mid_vram() {
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, true, "on", "3840x2160",
+        ));
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, true, "on", "3840x2400",
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, true, "on", "2560x1440",
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 16.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, true, "on", "3840x2160",
         ));
     }
 
@@ -1468,24 +1500,24 @@ mod tests {
 
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 4090", 16, 4, true, "on",
+            "dlss", 0x10de, "GeForce RTX 4090", 16, 4, true, "on", "2560x1440",
         ));
         assert!(preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 4090", 16, 8, true, "on",
+            "dlss", 0x10de, "GeForce RTX 4090", 16, 8, true, "on", "2560x1440",
         ));
 
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, false, "on",
+            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, false, "on", "2560x1440",
         ));
         assert!(preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 5090", 8, 8, false, "on",
+            "dlss", 0x10de, "GeForce RTX 5090", 8, 8, false, "on", "2560x1440",
         ));
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 5090", 8, 8, true, "on",
+            "dlss", 0x10de, "GeForce RTX 5090", 8, 8, true, "on", "2560x1440",
         ));
 
         assert!(!stack_family_matches(0x10de, "fsr", "2x", "fsr"));
@@ -1499,19 +1531,19 @@ mod tests {
 
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "fsr", "quality", "2x", "full", false,
-            "fsr", 0x10de, "GeForce RTX 4090", 8, 8, true, "on",
+            "fsr", 0x10de, "GeForce RTX 4090", 8, 8, true, "on", "2560x1440",
         ));
         assert!(preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "xess", "quality", "2x", "full", false,
-            "xess", 0x8086, "Intel Arc A770", 8, 8, false, "on",
+            "xess", 0x8086, "Intel Arc A770", 8, 8, false, "on", "2560x1440",
         ));
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "fsr", "quality", "2x", "full", false,
-            "fsr", 0x8086, "Intel Arc A770", 8, 8, false, "on",
+            "fsr", 0x8086, "Intel Arc A770", 8, 8, false, "on", "2560x1440",
         ));
         assert!(preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "fsr", "quality", "2x", "full", false,
-            "fsr", 0x1002, "Radeon RX 7900 XTX", 8, 8, true, "on",
+            "fsr", 0x1002, "Radeon RX 7900 XTX", 8, 8, true, "on", "2560x1440",
         ));
     }
 

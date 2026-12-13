@@ -85,6 +85,18 @@ export function seriesXHighFgRisky(params: {
   return fg === '3x' || fg === '4x'
 }
 
+/** Mid-VRAM Series X at 4K (3840×2160/2400) — prefer 1440p (e.g. RTX 3080 12 GB). */
+export function midVramSeriesX4kRisky(params: {
+  console: string
+  vramGiB: number
+  resolution?: string
+}): boolean {
+  if (params.console !== 'series-x') return false
+  if (!isMidVramDesktop(params.vramGiB)) return false
+  const res = String(params.resolution ?? '')
+  return res === '3840x2160' || res === '3840x2400'
+}
+
 /** Mid-VRAM NVIDIA + Ray Reconstruction On often device-removes (#782). */
 export function midVramRayReconstructionRisky(params: {
   kind?: GpuKind
@@ -206,9 +218,11 @@ export function presetDriftFromState(params: {
   logicalCores?: number
   useMfgUnlocker?: boolean
   mfgRequired?: boolean
+  resolution?: string
 }): boolean {
   if (seriesXNativeRisky(params)) return true
   if (seriesXHighFgRisky(params)) return true
+  if (midVramSeriesX4kRisky(params)) return true
   if (params.prepareMode != null && params.prepareMode !== 'full') return true
   if (params.lazyPipelines === true) return true
   if (

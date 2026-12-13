@@ -6,6 +6,7 @@ import {
   isMidVramDesktop,
   midVramInt8FrameGenRisky,
   midVramRayReconstructionRisky,
+  midVramSeriesX4kRisky,
   presetDriftFromState,
   recommendedGraphicsStack,
   recommendedPresetFromVram,
@@ -62,6 +63,26 @@ test('seriesXHighFgRisky on mid-VRAM Series X', () => {
   assert.equal(seriesXHighFgRisky({ ...midVram, frameGeneration: '3x' }), true)
   assert.equal(seriesXHighFgRisky({ ...midVram, frameGeneration: '4x' }), true)
   assert.equal(seriesXHighFgRisky({ console: 'series-x', vramGiB: 16, frameGeneration: '4x' }), false)
+})
+
+test('midVramSeriesX4kRisky on ~10–12 GB Series X', () => {
+  assert.equal(midVramSeriesX4kRisky({ ...midVram, resolution: '3840x2160' }), true)
+  assert.equal(midVramSeriesX4kRisky({ ...midVram, resolution: '3840x2400' }), true)
+  assert.equal(midVramSeriesX4kRisky({ ...midVram, resolution: '2560x1440' }), false)
+  assert.equal(midVramSeriesX4kRisky({ ...midVram, resolution: 'default' }), false)
+  assert.equal(midVramSeriesX4kRisky({ ...midVram }), false)
+  assert.equal(
+    midVramSeriesX4kRisky({ console: 'series-s', vramGiB: 12, resolution: '3840x2160' }),
+    false,
+  )
+  assert.equal(
+    midVramSeriesX4kRisky({ console: 'series-x', vramGiB: 16, resolution: '3840x2160' }),
+    false,
+  )
+  assert.equal(
+    midVramSeriesX4kRisky({ console: 'series-x', vramGiB: 8, resolution: '3840x2160' }),
+    false,
+  )
 })
 
 test('midVramRayReconstructionRisky on ~10–12 GB NVIDIA (#782)', () => {
@@ -458,4 +479,7 @@ test('presetDriftFromState', () => {
   assert.equal(presetDriftFromState({ ...mid, frameGeneration: 'off' }), true)
   assert.equal(presetDriftFromState({ ...mid, reflex: 'off' }), true)
   assert.equal(presetDriftFromState({ ...mid, upscaler: 'fsr', frameGenerator: 'fsr' }), true)
+  assert.equal(presetDriftFromState({ ...mid, resolution: '3840x2160' }), true)
+  assert.equal(presetDriftFromState({ ...mid, resolution: '3840x2400' }), true)
+  assert.equal(presetDriftFromState({ ...mid, resolution: '2560x1440' }), false)
 })
