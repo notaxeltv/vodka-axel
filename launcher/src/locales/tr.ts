@@ -808,6 +808,7 @@ export default {
   "Series S uses less video memory. Series X shows more detail.": "Series S daha az ekran kartı belleği kullanır. Series X daha fazla ayrıntı gösterir.",
   "Session": "Oturum",
   "Set Pagefile to System Managed": "Disk belleği dosyasını sistem yönetimine bırak",
+  "The game and shader compiler need a System Managed pagefile — without it, Prepare can crash with os error 1455 / 0xC0000409.": "Oyun ve gölgelendirici derleyicisi Sistem tarafından yönetilen bir sayfa dosyası ister — yoksa Prepare os error 1455 / 0xC0000409 ile çökebilir.",
   "Set to High performance.": "Yüksek performansa ayarlı.",
   "Set to System Managed": "Sistem yönetimine bırak",
   "Set up VODKA": "VODKA'yı kur",

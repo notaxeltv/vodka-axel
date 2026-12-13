@@ -1625,6 +1625,48 @@ function renderForeignShadersBannerOnPlay(): string {
     </div>`
 }
 
+function renderPagefileBannerOnPlay(): string {
+  const pagefile = setupChecks.find(c => c.id === 'pagefile')
+  if (pagefile?.fix && (pagefile.status === 'bad' || pagefile.status === 'warn')) {
+    const sub = pagefile.detail
+      ? backendText(pagefile.detail)
+      : tx('The game and shader compiler need a System Managed pagefile — without it, Prepare can crash with os error 1455 / 0xC0000409.')
+    return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx(pagefile.title || 'Windows pagefile')}</strong>
+          <span class="mfg-inline-sub">${esc(sub)}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="setup-pagefile">${tx('Set Pagefile to System Managed')}</button>
+      </div>
+    </div>`
+  }
+  const space = setupChecks.find(c => c.id === 'pagefile-space')
+  if (space?.fix && (space.status === 'warn' || space.status === 'bad')) {
+    const sub = space.detail
+      ? backendText(space.detail)
+      : tx('Free up 20+ GB on your Windows drive (or add a pagefile on another SSD) and close browsers/heavy apps.')
+    return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx(space.title || 'Windows pagefile')}</strong>
+          <span class="mfg-inline-sub">${esc(sub)}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="setup-pagefile-space">${tx('Open Storage settings')}</button>
+      </div>
+    </div>`
+  }
+  return ''
+}
+
 function renderGpuPreferenceBannerOnPlay(): string {
   const check = setupChecks.find(c => c.id === 'gpupref')
   if (check?.status !== 'warn' || !check.fix) return ''
@@ -1805,6 +1847,7 @@ function renderQuickGraphicsInner(): string {
     </div>
     ${renderXessBannerOnPlay()}
     ${renderForeignShadersBannerOnPlay()}
+    ${renderPagefileBannerOnPlay()}
     ${renderHagsBannerOnPlay()}
     ${renderNvidiaDriverBannerOnPlay()}
     ${renderNvprofileBannerOnPlay()}

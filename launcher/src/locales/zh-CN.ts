@@ -947,6 +947,7 @@ export default {
   "Series S uses less video memory. Series X shows more detail.": "Series S 更省显存，Series X 画面细节更丰富。",
   "Session": "本次运行",
   "Set Pagefile to System Managed": "将页面文件设为由系统管理",
+  "The game and shader compiler need a System Managed pagefile — without it, Prepare can crash with os error 1455 / 0xC0000409.": "游戏和着色器编译器需要系统管理的页面文件——否则 Prepare 可能以 os error 1455 / 0xC0000409 崩溃。",
   "Set to High performance.": "已设为高性能。",
   "Set to System Managed": "设为由系统管理",
   "Set up <b>VODKA</b>": "设置 <b>VODKA</b>",

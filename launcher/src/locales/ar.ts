@@ -808,6 +808,7 @@ export default {
   "Series S uses less video memory. Series X shows more detail.": "يستهلك Series S ذاكرة فيديو أقل، بينما يعرض Series X تفاصيل أكثر.",
   "Session": "الجلسة",
   "Set Pagefile to System Managed": "إسناد إدارة ملف ترحيل الصفحات إلى النظام",
+  "The game and shader compiler need a System Managed pagefile — without it, Prepare can crash with os error 1455 / 0xC0000409.": "اللعبة ومترجم المظللات يحتاجان إلى ملف ترحيل يديره النظام — بدونه قد يتعطل Prepare بخطأ os error 1455 / 0xC0000409.",
   "Set to High performance.": "مضبوط على «أداء عالٍ».",
   "Set to System Managed": "إسناد الإدارة إلى النظام",
   "Set up VODKA": "إعداد VODKA",

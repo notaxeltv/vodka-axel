@@ -981,6 +981,7 @@ export default {
   "Series S uses less video memory. Series X shows more detail.": "Le profil Series S utilise moins de mémoire vidéo. Le profil Series X affiche plus de détails.",
   "Session": "Session",
   "Set Pagefile to System Managed": "Régler le fichier de pagination sur Géré par le système",
+  "The game and shader compiler need a System Managed pagefile — without it, Prepare can crash with os error 1455 / 0xC0000409.": "Le jeu et le compilateur de shaders ont besoin d’un fichier d’échange géré par le système — sinon Prepare peut planter avec os error 1455 / 0xC0000409.",
   "Set to High performance.": "Réglé sur Hautes performances.",
   "Set to System Managed": "Régler sur « Géré par le système »",
   "Set up <b>VODKA</b>": "Configurer <b>VODKA</b>",

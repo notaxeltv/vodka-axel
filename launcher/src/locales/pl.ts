@@ -808,6 +808,7 @@ export default {
   "Series S uses less video memory. Series X shows more detail.": "Series S zużywa mniej pamięci wideo. Series X wyświetla więcej szczegółów.",
   "Session": "Sesja",
   "Set Pagefile to System Managed": "Pozwól systemowi zarządzać plikiem stronicowania",
+  "The game and shader compiler need a System Managed pagefile — without it, Prepare can crash with os error 1455 / 0xC0000409.": "Gra i kompilator shaderów potrzebują pliku stronicowania zarządzanego przez system — bez niego Prepare może się wywalić z os error 1455 / 0xC0000409.",
   "Set to High performance.": "Ustaw opcję „Wysoka wydajność”.",
   "Set to System Managed": "Włącz zarządzanie przez system",
   "Set up VODKA": "Skonfiguruj VODKA",

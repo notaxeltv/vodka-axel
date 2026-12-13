@@ -988,6 +988,7 @@ export default {
   "Series S uses less video memory. Series X shows more detail.": "Series S требует меньше видеопамяти. Series X показывает больше деталей.",
   "Session": "Сеанс",
   "Set Pagefile to System Managed": "Доверить размер файла подкачки Windows",
+  "The game and shader compiler need a System Managed pagefile — without it, Prepare can crash with os error 1455 / 0xC0000409.": "Игре и компилятору шейдеров нужен файл подкачки, управляемый системой — иначе Prepare может упасть с os error 1455 / 0xC0000409.",
   "Set to High performance.": "Выбрана высокая производительность.",
   "Set to System Managed": "Доверить выбор размера Windows",
   "Set up <b>VODKA</b>": "Настройка <b>VODKA</b>",
