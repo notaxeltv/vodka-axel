@@ -1143,6 +1143,7 @@ export default {
   "XeSS Quality + XeSS FG 2×": "XeSS en Calidad + XeSS FG 2×",
   "Series X with XeSS Quality (avoid Native on 12 GB cards; keep Frame Generation at 2×)": "Series X con XeSS en Calidad (evita Nativo en tarjetas de 12 GB; mantén la generación de fotogramas en 2×)",
   "VRAM unknown": "VRAM desconocida",
+  "Laptop GPU": "GPU de portátil",
   "Open Storage settings": "Abrir configuración de almacenamiento",
   "Laptop GPUs share TGP with the display — prefer Series S or Quality upscaling if thermals or battery suffer.": "Las GPU de portátil comparten el TGP con la pantalla: prefiere Series S o el escalado Quality si hay calor o problemas de batería.",
   "Opened Storage settings — free at least 20 GB on the pagefile drive.": "Se abrió la configuración de almacenamiento: libera al menos 20 GB en la unidad del archivo de paginación.",

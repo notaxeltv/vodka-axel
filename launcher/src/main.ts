@@ -1849,6 +1849,45 @@ function renderPagefileBannerOnPlay(): string {
   return ''
 }
 
+function renderVramUnknownBannerOnPlay(): string {
+  if (!vramUnknown()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('VRAM unknown')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            '{0} · VRAM unknown (DXGI reported 0 GB). Series profile recommendations need a real VRAM reading.',
+            compactGpuName(hardware?.gpu) || 'GPU',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="notice-open-setup">${tx('Open PC Setup')}</button>
+      </div>
+    </div>`
+}
+
+function renderLaptopGpuBannerOnPlay(): string {
+  if (!isLaptopGpu() || config.launch.console !== 'series-x') return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Laptop GPU')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'Laptop GPUs share TGP with the display — prefer Series S or Quality upscaling if thermals or battery suffer.',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="switch-series-s">${tx('Switch to Series S')}</button>
+      </div>
+    </div>`
+}
+
 function renderGpuPreferenceBannerOnPlay(): string {
   const check = setupChecks.find(c => c.id === 'gpupref')
   if (check?.status !== 'warn' || !check.fix) return ''
@@ -2145,6 +2184,8 @@ function renderQuickGraphicsInner(): string {
     ${renderHagsBannerOnPlay()}
     ${renderNvidiaDriverBannerOnPlay()}
     ${renderNvprofileBannerOnPlay()}
+    ${renderVramUnknownBannerOnPlay()}
+    ${renderLaptopGpuBannerOnPlay()}
     ${renderGpuPreferenceBannerOnPlay()}
     ${renderAmdGpuBannerOnPlay()}
     ${renderOverlayRemapperBannerOnPlay()}

@@ -1400,6 +1400,7 @@ export default {
   "XeSS Quality + XeSS FG 2×": "XeSS «Качество» + XeSS FG 2×",
   "Series X with XeSS Quality (avoid Native on 12 GB cards; keep Frame Generation at 2×)": "Series X с XeSS «Качество» (избегайте родного на картах 12 ГБ; оставьте генерацию кадров 2×)",
   "VRAM unknown": "VRAM неизвестна",
+  "Laptop GPU": "GPU ноутбука",
   "Open Storage settings": "Открыть параметры хранилища",
   "Laptop GPUs share TGP with the display — prefer Series S or Quality upscaling if thermals or battery suffer.": "В ноутбуках GPU делит TGP с экраном — выбирайте Series S или Quality-апскейлинг при перегреве или нагрузке на батарею.",
   "Opened Storage settings — free at least 20 GB on the pagefile drive.": "Открыты параметры хранилища — освободите не менее 20 ГБ на диске файла подкачки.",
