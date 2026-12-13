@@ -12,6 +12,11 @@ export type GraphicsStack = {
   reflex?: string
 }
 
+/** ~10–14 GB desktop cards (e.g. RTX 3080 12 GB): Series X with a tight Quality stack. */
+export function isMidVramDesktop(vramGiB: number): boolean {
+  return vramGiB >= 10 && vramGiB < 14
+}
+
 /** Mirrors `pcsetup::recommended_preset` (Rust): console and texture detail by VRAM. */
 export function recommendedPresetFromVram(vramGiB: number): RecommendedPreset | null {
   if (vramGiB <= 0) return null
@@ -170,7 +175,20 @@ export function presetDriftFromState(params: {
   }
   const kind = stackKindFromParams(params)
   if (kind != null && params.frameGenerator != null) {
-    if (
+    if (kind === 'nvidia' && isMidVramDesktop(params.vramGiB)) {
+      if (
+        !graphicsStackMatches({
+          kind,
+          upscaler: params.upscaler,
+          upscalerMode: params.upscalerMode,
+          frameGeneration: params.frameGeneration,
+          frameGenerator: params.frameGenerator,
+          reflex: params.reflex,
+        })
+      ) {
+        return true
+      }
+    } else if (
       graphicsStackFamilyDrift({
         kind,
         upscaler: params.upscaler,

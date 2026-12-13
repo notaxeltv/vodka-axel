@@ -73,6 +73,11 @@ pub fn recommended_preset(vram_gb: f64) -> Option<(&'static str, &'static str)> 
     }
 }
 
+/// ~10–14 GB desktop cards (e.g. RTX 3080 12 GB). Mirrors frontend `isMidVramDesktop`.
+pub fn is_mid_vram_desktop(vram_gb: f64) -> bool {
+    vram_gb >= 10.0 && vram_gb < 14.0
+}
+
 /// RTX 50 has native DLSS Multi Frame Generation; the legacy unlocker is not needed.
 pub fn needs_mfg_unlocker(vendor: u32, gpu_name: &str) -> bool {
     if vendor != 0x10de {
@@ -157,6 +162,7 @@ pub fn preset_matches(
     logical_cores: usize,
     subrender_workers: u8,
     use_mfg_unlocker: bool,
+    reflex: &str,
 ) -> bool {
     if console != want_console {
         return false;
@@ -190,7 +196,17 @@ pub fn preset_matches(
     if vendor == 0x10de && needs_mfg_unlocker(vendor, gpu_name) != use_mfg_unlocker {
         return false;
     }
-    if !stack_family_matches(vendor, upscaler, frame_generation, frame_generator) {
+    // Mid-VRAM NVIDIA needs the full Quality + 2× + Reflex stack (mirrors frontend).
+    if vendor == 0x10de && is_mid_vram_desktop(vram_gb) {
+        let up = upscaler.trim().to_ascii_lowercase();
+        let mode = upscaler_mode.trim().to_ascii_lowercase();
+        let fg = frame_generation.trim().to_ascii_lowercase();
+        let gen = frame_generator.trim().to_ascii_lowercase();
+        let reflex = reflex.trim().to_ascii_lowercase();
+        if up != "dlss" || mode != "quality" || fg != "2x" || gen != "dlss" || reflex != "on" {
+            return false;
+        }
+    } else if !stack_family_matches(vendor, upscaler, frame_generation, frame_generator) {
         return false;
     }
     true
@@ -542,6 +558,7 @@ fn check_preset(
     frame_generator: &str,
     subrender_workers: u8,
     use_mfg_unlocker: bool,
+    reflex: &str,
 ) -> Option<Check> {
     let (want_console, want_texture) = recommended_preset(facts.vram_gb)?;
     let title = "Settings for your VRAM";
@@ -562,9 +579,13 @@ fn check_preset(
         facts.logical_cores,
         subrender_workers,
         use_mfg_unlocker,
+        reflex,
     );
     let wanted = if want_console == "series-x" {
         match facts.vendor {
+            0x10de if is_mid_vram_desktop(facts.vram_gb) => {
+                "Series X with DLSS Quality + FG 2× + Reflex · 1440p".to_owned()
+            }
             0x10de => "Series X with DLSS Quality (avoid Native/DLAA on 12 GB cards; keep Frame Generation at 2×)"
                 .to_owned(),
             0x8086 => "Series X with XeSS Quality (avoid Native on 12 GB cards; keep Frame Generation at 2×)"
@@ -1015,8 +1036,9 @@ fn check_memory(facts: &Facts, cache_dir: &Path) -> Check {
     }
     if facts.ram_gb >= 28.0 && facts.logical_cores >= 16 {
         notes.push(format!(
-            "{logical} threads detected: shader preparation caps near 8 workers on 32 GB+ — close browsers before Prepare Shaders and keep the pagefile System Managed.",
-            logical = facts.logical_cores
+            "{logical} threads / {ram:.0} GB RAM: keep ~16 GB pagefile (~36 GB commit) for Prepare — close browsers and leave the pagefile System Managed.",
+            logical = facts.logical_cores,
+            ram = facts.ram_gb
         ));
     }
     Check::new("memory", title, status, notes.join(" "))
@@ -1032,6 +1054,7 @@ pub fn run_checks(
     upscaler_mode: &str,
     frame_generation: &str,
     frame_generator: &str,
+    reflex: &str,
 ) -> Vec<Check> {
     let facts = facts();
     let procs = processes();
@@ -1050,6 +1073,7 @@ pub fn run_checks(
         frame_generator,
         config.launch.subrender_workers,
         config.launch.use_mfg_unlocker,
+        reflex,
     ));
     checks.push(check_pagefile(&facts));
     if let Some(reason) = crate::cpu::incompatibility(exe) {
@@ -1284,6 +1308,7 @@ mod tests {
             8,
             8,
             true,
+            "on",
         )
     }
 
@@ -1298,14 +1323,19 @@ mod tests {
         assert!(!nvidia_match(
             "series-x", "default", "series-x", "default", 12.0, "fsr", "native", "2x", "full", false
         ));
-        assert!(nvidia_match(
+        // Mid-VRAM NVIDIA requires the full DLSS Quality stack — upscaler Off fails.
+        assert!(!nvidia_match(
             "series-x", "default", "series-x", "default", 12.0, "off", "native", "2x", "full", false
         ));
-        assert!(nvidia_match(
+        assert!(!nvidia_match(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "", "2x", "full", false
         ));
         assert!(nvidia_match(
             "series-x", "default", "series-x", "default", 16.0, "dlss", "native", "2x", "full", false
+        ));
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, true, "off",
         ));
     }
 
@@ -1346,24 +1376,24 @@ mod tests {
 
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 4090", 16, 4, true,
+            "dlss", 0x10de, "GeForce RTX 4090", 16, 4, true, "on",
         ));
         assert!(preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 4090", 16, 8, true,
+            "dlss", 0x10de, "GeForce RTX 4090", 16, 8, true, "on",
         ));
 
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, false,
+            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, false, "on",
         ));
         assert!(preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 5090", 8, 8, false,
+            "dlss", 0x10de, "GeForce RTX 5090", 8, 8, false, "on",
         ));
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
-            "dlss", 0x10de, "GeForce RTX 5090", 8, 8, true,
+            "dlss", 0x10de, "GeForce RTX 5090", 8, 8, true, "on",
         ));
 
         assert!(!stack_family_matches(0x10de, "fsr", "2x", "fsr"));
@@ -1377,19 +1407,19 @@ mod tests {
 
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "fsr", "quality", "2x", "full", false,
-            "fsr", 0x10de, "GeForce RTX 4090", 8, 8, true,
+            "fsr", 0x10de, "GeForce RTX 4090", 8, 8, true, "on",
         ));
         assert!(preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "xess", "quality", "2x", "full", false,
-            "xess", 0x8086, "Intel Arc A770", 8, 8, false,
+            "xess", 0x8086, "Intel Arc A770", 8, 8, false, "on",
         ));
         assert!(!preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "fsr", "quality", "2x", "full", false,
-            "fsr", 0x8086, "Intel Arc A770", 8, 8, false,
+            "fsr", 0x8086, "Intel Arc A770", 8, 8, false, "on",
         ));
         assert!(preset_matches(
             "series-x", "default", "series-x", "default", 12.0, "fsr", "quality", "2x", "full", false,
-            "fsr", 0x1002, "Radeon RX 7900 XTX", 8, 8, true,
+            "fsr", 0x1002, "Radeon RX 7900 XTX", 8, 8, true, "on",
         ));
     }
 

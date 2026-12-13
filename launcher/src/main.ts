@@ -1,5 +1,6 @@
 import {
   graphicsStackMatches,
+  isMidVramDesktop,
   presetDriftFromState,
   recommendedGraphicsStack,
   recommendedPresetFromVram,
@@ -1217,7 +1218,7 @@ function updateShaderDrawer(): void {
     const showTip = (hardware?.logicalCores ?? 0) >= 16
     tipEl.hidden = !showTip
     if (showTip) {
-      tipEl.textContent = t('High-core CPUs cap near 8 compile workers on 32 GB+ — close browsers; Full vs Balanced is under Settings → Advanced.')
+      tipEl.textContent = t('5950X-class CPUs need a ~32 GB pagefile for Prepare — close browsers; Full vs Balanced is under Settings → Advanced.')
     }
   }
 }
@@ -1236,6 +1237,8 @@ function renderFirstRunSetup(): string {
   const reviewPcLabel = setupProblems > 0
     ? t('Review PC recommendations ({0})', setupProblems)
     : t('Review PC recommendations')
+  const midVramNvidiaCta =
+    step1Done && step2Done && !extraIssue && isNvidiaGpu() && isMidVramDesktop(vramGiB())
 
   return `
     <section class="onboarding-card" aria-label="${tx('First-time setup')}">
@@ -1272,6 +1275,19 @@ function renderFirstRunSetup(): string {
               <span>${esc(extraIssue)}</span>
               <button type="button" class="link-btn" data-jump-settings="game"
                 data-focus-path="${pathStates.dataDir.state !== 'ok' ? 'dataDir' : 'cacheDir'}">${tx('Fix in Game & Paths')}</button>
+            </div>`
+          : ''
+      }
+      ${
+        midVramNvidiaCta
+          ? `<div class="callout" role="note">
+              <div class="callout-body">
+                <span class="callout-icon">${icons.spark}</span>
+                <p class="callout-text">${tx('Recommended for ~12 GB NVIDIA (e.g. RTX 3080): Series X · DLSS Quality + FG 2× + Reflex.')}</p>
+              </div>
+              <div class="callout-actions">
+                <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx('Apply Series X · DLSS Quality + FG 2× + Reflex')}</button>
+              </div>
             </div>`
           : ''
       }
@@ -1390,6 +1406,25 @@ function renderXessBannerOnPlay(): string {
     </div>`
 }
 
+function renderNvprofileBannerOnPlay(): string {
+  if (!isNvidiaGpu() || !isMidVramDesktop(vramGiB())) return ''
+  const check = setupChecks.find(c => c.id === 'nvprofile')
+  if (check?.status !== 'warn' || !check.fix) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('NVIDIA shader cache profile')}</strong>
+          <span class="mfg-inline-sub">${tx('Raise the driver shader heap for fewer 0x887A0005 resets on 8–12 GB cards.')}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="setup-nvprofile">${tx('Apply NVIDIA profile')}</button>
+      </div>
+    </div>`
+}
+
 function presetDrift(): boolean {
   if (vramUnknown()) return true
   const stack = dlssFgStackState()
@@ -1468,11 +1503,13 @@ function renderQuickGraphicsInner(): string {
         recommendedPreset()?.console === 'series-x'
           ? isLaptopGpu()
             ? t('Laptop GPUs share TGP with the display — prefer Series S or Quality upscaling if thermals or battery suffer.')
-            : isNvidiaGpu()
-              ? t('~10 GB+ VRAM: Series X with DLSS Quality is the usual sweet spot.')
-              : isIntelGpu()
-                ? t('~10 GB+ VRAM: Series X with XeSS Quality is the usual sweet spot.')
-                : t('~10 GB+ VRAM: Series X with FSR Quality is the usual sweet spot.')
+            : isNvidiaGpu() && isMidVramDesktop(vramGiB())
+              ? t('~12 GB Series X (e.g. RTX 3080): DLSS Quality + FG 2× + Reflex; prefer 1440p.')
+              : isNvidiaGpu()
+                ? t('~10 GB+ VRAM: Series X with DLSS Quality is the usual sweet spot.')
+                : isIntelGpu()
+                  ? t('~10 GB+ VRAM: Series X with XeSS Quality is the usual sweet spot.')
+                  : t('~10 GB+ VRAM: Series X with FSR Quality is the usual sweet spot.')
           : t('Series S uses less video memory. Series X shows more detail.'),
         renderSegmentedHtml('option', 'console', config.launch.console, [
           { value: 'series-s', label: 'Series S' },
@@ -1505,6 +1542,7 @@ function renderQuickGraphicsInner(): string {
       )}
     </div>
     ${renderXessBannerOnPlay()}
+    ${renderNvprofileBannerOnPlay()}
     ${renderMfgBannerOnPlay()}`
 }
 
@@ -3765,6 +3803,14 @@ function applyHardwareLaunchTweaks(preset: { console: string; texture: string } 
     config.launch.console = preset.console
     launchChanged = true
   }
+  if (
+    preset?.console === 'series-x' &&
+    isMidVramDesktop(vramGiB()) &&
+    config.launch.resolution === 'default'
+  ) {
+    config.launch.resolution = '2560x1440'
+    launchChanged = true
+  }
   if (hardware && hardware.logicalCores >= 16 && config.launch.subrenderWorkers < 8) {
     config.launch.subrenderWorkers = 8
     launchChanged = true
@@ -3813,9 +3859,12 @@ function applyRecommendedNotice(): string {
   const kind = gpuKind()
   const preset = recommendedPreset()
   if (kind === 'nvidia') {
-    return preset?.console === 'series-x'
-      ? t('Series X · DLSS Quality + FG 2×')
-      : t('DLSS Quality + DLSS FG 2× + Reflex')
+    if (preset?.console === 'series-x') {
+      return isMidVramDesktop(vramGiB())
+        ? t('Series X · DLSS Quality + FG 2× + Reflex · 1440p')
+        : t('Series X · DLSS Quality + FG 2× + Reflex')
+    }
+    return t('DLSS Quality + DLSS FG 2× + Reflex')
   }
   if (kind === 'intel') {
     return preset?.console === 'series-x'
@@ -3957,6 +4006,7 @@ async function refreshPcChecks(): Promise<void> {
       upscalerMode: settingValue('upscaler_mode'),
       frameGeneration: settingValue('frame_generation'),
       frameGenerator: settingValue('frame_generator'),
+      reflex: settingValue('reflex'),
     })
   } catch (error) {
     setNotice(error, true)
@@ -4378,6 +4428,13 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
         const ok = await applySetupFix('hags')
         await refreshSetup()
         setNotice(setupResults.hags, !ok)
+      }
+      break
+    case 'setup-nvprofile':
+      if (setupChecks.some(c => c.id === 'nvprofile' && c.fix)) {
+        const ok = await applySetupFix('nvprofile')
+        await refreshSetup()
+        setNotice(setupResults.nvprofile, !ok)
       }
       break
     case 'setup-fix': {

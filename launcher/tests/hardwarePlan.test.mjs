@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   graphicsStackFamilyDrift,
   graphicsStackMatches,
+  isMidVramDesktop,
   presetDriftFromState,
   recommendedGraphicsStack,
   recommendedPresetFromVram,
@@ -16,6 +17,11 @@ test('recommendedPresetFromVram follows VRAM bands', () => {
   assert.deepEqual(recommendedPresetFromVram(9), { console: 'series-s', texture: 'default' })
   assert.deepEqual(recommendedPresetFromVram(10), { console: 'series-x', texture: 'default' })
   assert.deepEqual(recommendedPresetFromVram(12), { console: 'series-x', texture: 'default' })
+  assert.equal(isMidVramDesktop(9.9), false)
+  assert.equal(isMidVramDesktop(10), true)
+  assert.equal(isMidVramDesktop(12), true)
+  assert.equal(isMidVramDesktop(13.9), true)
+  assert.equal(isMidVramDesktop(14), false)
 })
 
 const midVram = { console: 'series-x', vramGiB: 12 }
@@ -323,7 +329,39 @@ test('presetDriftFromState', () => {
       ...base,
       nvidia: true,
       frameGenerator: 'dlss',
+      reflex: 'on',
     }),
     false,
   )
+  assert.equal(
+    presetDriftFromState({
+      ...base,
+      nvidia: true,
+      frameGenerator: 'dlss',
+      reflex: 'off',
+    }),
+    true,
+  )
+  assert.equal(
+    presetDriftFromState({
+      ...base,
+      vramGiB: 16,
+      nvidia: true,
+      frameGenerator: 'dlss',
+      reflex: 'off',
+    }),
+    false,
+  )
+  // Mid-VRAM NVIDIA requires the exact Quality + 2× + Reflex stack.
+  const mid = {
+    ...base,
+    kind: 'nvidia',
+    frameGenerator: 'dlss',
+    reflex: 'on',
+  }
+  assert.equal(presetDriftFromState(mid), false)
+  assert.equal(presetDriftFromState({ ...mid, upscalerMode: 'balanced' }), true)
+  assert.equal(presetDriftFromState({ ...mid, frameGeneration: 'off' }), true)
+  assert.equal(presetDriftFromState({ ...mid, reflex: 'off' }), true)
+  assert.equal(presetDriftFromState({ ...mid, upscaler: 'fsr', frameGenerator: 'fsr' }), true)
 })

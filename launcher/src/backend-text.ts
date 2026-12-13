@@ -19,6 +19,7 @@ const formattedMessages: readonly [RegExp, string][] = [
   [/Only (\d+) GB free on the shader cache drive: keep at least 20 GB free\.$/, 'Only {0} GB free on the shader cache drive: keep at least 20 GB free.'],
   [/\b(\d+) GB free on the shader cache drive\.$/, '{0} GB free on the shader cache drive.'],
   [/^(\d+) threads detected: shader preparation caps near 8 workers on 32 GB\+ — close browsers before Prepare Shaders and keep the pagefile System Managed\.$/, '{0} threads detected: shader preparation caps near 8 workers on 32 GB+ — close browsers before Prepare Shaders and keep the pagefile System Managed.'],
+  [/^(\d+) threads \/ (\d+) GB RAM: keep ~16 GB pagefile \(~36 GB commit\) for Prepare — close browsers and leave the pagefile System Managed\.$/, '{0} threads / {1} GB RAM: keep ~16 GB pagefile (~36 GB commit) for Prepare — close browsers and leave the pagefile System Managed.'],
   [/^Fetching checksums for v([^\s]+)…$/, 'Fetching checksums for v{0}…'],
   [/^Downloading VODKA v([^\s]+)…$/, 'Downloading VODKA v{0}…'],
   [/^Installing VODKA v([^\s]+)…$/, 'Installing VODKA v{0}…'],
