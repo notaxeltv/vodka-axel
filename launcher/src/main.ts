@@ -693,13 +693,21 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     }
   }
   if (/0x19f4f58/i.test(raw) && /0x80000003/i.test(raw)) {
-    return {
-      text: raw,
-      actions: [
-        { label: t('Open Graphics Settings'), action: 'notice-open-graphics', primary: true },
-        logs,
-      ],
+    const displayActions: NoticeAction[] = []
+    if (typeof ultrawideResolutionIsRisky === 'function' && ultrawideResolutionIsRisky()) {
+      displayActions.push({
+        label: t('Set Resolution to Default'),
+        action: 'ultrawide-resolution-default',
+        primary: true,
+      })
     }
+    displayActions.push({
+      label: t('Open Graphics Settings'),
+      action: 'notice-open-graphics',
+      primary: displayActions.length === 0,
+    })
+    displayActions.push(logs)
+    return { text: raw, actions: displayActions }
   }
   if (/Game Assertion(?: \/ Breakpoint)? \(0x80000003\)/i.test(raw)) {
     const pick = !String(config.paths?.gameDir ?? '').trim()
@@ -736,6 +744,15 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     }
     if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
       nvidiaFgActions.push({ label: t('Get the latest driver'), action: 'setup-driver' })
+    }
+    if (typeof familyDriftIsActive === 'function' && familyDriftIsActive()) {
+      nvidiaFgActions.push({
+        label: t(typeof familyDriftCta === 'function' ? familyDriftCta() : 'Apply RTX preset'),
+        action: 'apply-best-preset',
+      })
+    }
+    if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
+      nvidiaFgActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
     }
     if (
       setupChecks.some(
@@ -1100,6 +1117,13 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
         target.push({ label: t('Turn on HAGS'), action: 'setup-hags' })
       }
+      if (
+        setupChecks.some(
+          c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
+        )
+      ) {
+        target.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+      }
     }
 
     if (missingFixes.length > 0) {
@@ -1155,6 +1179,18 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
         action: 'apply-best-preset',
         primary: vramActions.length === 0,
       })
+    } else if (typeof seriesXNativeIsRisky === 'function' && seriesXNativeIsRisky()) {
+      vramActions.push({
+        label: t(typeof nativeQualityCta === 'function' ? nativeQualityCta() : 'Switch to DLSS Quality'),
+        action: 'apply-best-preset',
+        primary: vramActions.length === 0,
+      })
+    } else if (typeof familyDriftIsActive === 'function' && familyDriftIsActive()) {
+      vramActions.push({
+        label: t(typeof familyDriftCta === 'function' ? familyDriftCta() : 'Apply RTX preset'),
+        action: 'apply-best-preset',
+        primary: vramActions.length === 0,
+      })
     }
     if (fg !== 'off' && fg !== 'default' && fg !== '0') {
       vramActions.push({
@@ -1162,6 +1198,9 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
         action: 'disable-frame-generation',
         primary: vramActions.length === 0,
       })
+    }
+    if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
+      vramActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
     }
     if (typeof midVramInt8FgIsRisky === 'function' && midVramInt8FgIsRisky()) {
       vramActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })

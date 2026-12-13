@@ -320,6 +320,9 @@ test('startup recovery renders localized notices and opens only the relevant des
     setupChecks: [{ fix: true }], isBulkSetupFix: () => true,
     isMidVramDesktop: () => false, vramGiB: () => 12,
     seriesXHighFgIsRisky: () => false, midVramInt8FgIsRisky: () => false,
+    seriesXNativeIsRisky: () => false, familyDriftIsActive: () => false,
+    fgWithVsyncIsRisky: () => false, ultrawideResolutionIsRisky: () => false,
+    nativeQualityCta: () => 'Switch to DLSS Quality', familyDriftCta: () => 'Apply RTX preset',
     config: { paths: { gameDir: 'F:/old', larpExe: 'F:/vodka.exe' }, launch: { dlssInt8: 'm-perf' } },
     pathFields: [{ key: 'gameDir', label: 'Game Folder' }], updateInstalling: false, updateRevision: 0,
     tab: 'Play', capturingBind: {}, runtimeBusy: false, runtimeRequest: 0, renderPane() {},
@@ -830,6 +833,28 @@ test('startup recovery renders localized notices and opens only the relevant des
   const gpuHangInt8 = state.refineFailureNotice({ message: 'GPU failure (0x887A0005)', startupError: null })
   assert.ok(gpuHangInt8.actions.some(a => a.action === 'disable-dlss-int8'))
   state.midVramInt8FgIsRisky = () => false
+  state.seriesXNativeIsRisky = () => true
+  const gpuHangNative = state.refineFailureNotice({ message: 'GPU failure (0x887A0005)', startupError: null })
+  assert.ok(gpuHangNative.actions.some(a => a.action === 'apply-best-preset'))
+  assert.equal(gpuHangNative.actions.find(a => a.action === 'apply-best-preset')?.label, 'Switch to DLSS Quality')
+  state.seriesXNativeIsRisky = () => false
+  state.familyDriftIsActive = () => true
+  const gpuHangFamily = state.refineFailureNotice({ message: 'GPU failure (0x887A0005)', startupError: null })
+  assert.ok(gpuHangFamily.actions.some(a => a.action === 'apply-best-preset'))
+  assert.equal(gpuHangFamily.actions.find(a => a.action === 'apply-best-preset')?.label, 'Apply RTX preset')
+  state.familyDriftIsActive = () => false
+  state.fgWithVsyncIsRisky = () => true
+  state.settingValue = key => {
+    if (key === 'frame_generation') return '2x'
+    return 'off'
+  }
+  const gpuHangVsync = state.refineFailureNotice({ message: 'GPU failure (0x887A0005)', startupError: null })
+  assert.ok(gpuHangVsync.actions.some(a => a.action === 'disable-vsync'))
+  assert.ok(
+    gpuHangVsync.actions.findIndex(a => a.action === 'disable-frame-generation') <
+      gpuHangVsync.actions.findIndex(a => a.action === 'disable-vsync'),
+  )
+  state.fgWithVsyncIsRisky = () => false
   state.settingValue = key => {
     if (key === 'frame_generation') return '2x'
     if (key === 'ray_reconstruction') return 'on'
@@ -853,6 +878,12 @@ test('startup recovery renders localized notices and opens only the relevant des
   })
   assert.ok(hangReported.actions.some(a => a.action === 'setup-nvprofile'))
   assert.ok(hangReported.actions.some(a => a.action === 'setup-hags'))
+  state.isBulkSetupFix = c => Boolean(c.fix)
+  state.setupChecks = [{ id: 'overlays', status: 'warn', detail: 'Discord overlay is running.' }]
+  const hangOverlays = state.refineFailureNotice({ message: 'GPU failure (0x887A0005)', startupError: null })
+  assert.ok(hangOverlays.actions.some(a => a.action === 'notice-open-setup'))
+  assert.ok(!hangOverlays.actions.some(a => a.action === 'setup-apply-all'))
+  state.isBulkSetupFix = () => true
   state.setupChecks = []
   state.settingValue = () => 'off'
   state.config.launch.console = 'series-s'
@@ -998,6 +1029,32 @@ test('startup recovery renders localized notices and opens only the relevant des
   })
   assert.equal(displayAssert.actions[0].action, 'notice-open-graphics')
   assert.equal(displayAssert.actions[0].primary, true)
+  state.ultrawideResolutionIsRisky = () => true
+  const displayUltrawide = state.refineFailureNotice({
+    message: 'Game assertion at +0x19f4f58 (0x80000003). Check display / graphics settings.',
+    startupError: null,
+  })
+  assert.equal(displayUltrawide.actions[0].action, 'ultrawide-resolution-default')
+  assert.equal(displayUltrawide.actions[0].primary, true)
+  assert.equal(displayUltrawide.actions[1].action, 'notice-open-graphics')
+  state.ultrawideResolutionIsRisky = () => false
+  state.familyDriftIsActive = () => true
+  state.fgWithVsyncIsRisky = () => true
+  state.config.launch.useMfgUnlocker = false
+  state.setupChecks = []
+  const nvidiaFgDriftVsync = state.refineFailureNotice({
+    message: 'Crash (0xC0000005 in NVIDIA / Frame Gen driver)',
+    startupError: null,
+  })
+  assert.ok(nvidiaFgDriftVsync.actions.some(a => a.action === 'apply-best-preset'))
+  assert.equal(nvidiaFgDriftVsync.actions.find(a => a.action === 'apply-best-preset')?.label, 'Apply RTX preset')
+  assert.ok(nvidiaFgDriftVsync.actions.some(a => a.action === 'disable-vsync'))
+  assert.ok(
+    nvidiaFgDriftVsync.actions.findIndex(a => a.action === 'apply-best-preset') <
+      nvidiaFgDriftVsync.actions.findIndex(a => a.action === 'disable-vsync'),
+  )
+  state.familyDriftIsActive = () => false
+  state.fgWithVsyncIsRisky = () => false
   state.config.paths.gameDir = 'F:/Game'
   const genericAssert = state.refineFailureNotice({
     message:
