@@ -314,7 +314,7 @@ test('startup recovery renders localized notices and opens only the relevant des
     commitCapturedKey: token => calls.push(['binding', token]),
     t, esc, backendText, tx: (...args) => esc(t(...args)), icons: {}, notice: undefined,
     setupChecks: [{ fix: true }], isBulkSetupFix: () => true,
-    config: { paths: { gameDir: 'F:/old', larpExe: 'F:/vodka.exe' } },
+    config: { paths: { gameDir: 'F:/old', larpExe: 'F:/vodka.exe' }, launch: { dlssInt8: 'm-perf' } },
     pathFields: [{ key: 'gameDir', label: 'Game Folder' }], updateInstalling: false, updateRevision: 0,
     tab: 'Play', capturingBind: {}, runtimeBusy: false, runtimeRequest: 0, renderPane() {},
     el(id) {
@@ -410,11 +410,21 @@ test('startup recovery renders localized notices and opens only the relevant des
   await state.runAction(show('gameBuild'))
   await state.runAction(state.notice.actions[1].action)
   assert.deepEqual(calls, ['picker', ['gameDir', 'F:/supported'], 'open_logs'])
-  for (const message of ['Play ended with exit code 1', 'internal VODKA error: 0x887E0003', 'D3D12 XDXR Error:']) {
+  for (const message of ['Play ended with exit code 1', 'internal VODKA error: 0x887E0003']) {
     const result = state.refineFailureNotice({ message, startupError: null })
     assert.equal(result.text, message)
     assert.ok(result.actions.every(a => !['notice-open-runtimes', 'notice-pick-game'].includes(a.action)))
   }
+  const xdxrMessage =
+    'Play stopped on an error the game or a graphics component did not handle (0xE06D7363): the game said "D3D12 XDXR Error:". D3D12 / Agility SDK initialization failed: open Runtimes'
+  const xdxr = state.refineFailureNotice({ message: xdxrMessage, startupError: null })
+  assert.equal(xdxr.actions[0].action, 'notice-open-runtimes')
+  assert.equal(xdxr.actions[0].primary, true)
+  const avMessage =
+    'Play hit LoadLibraryExW os error 998 (0x00000001). Clear cache\\images, close overlays/antivirus, and try Play again.'
+  const av = state.refineFailureNotice({ message: avMessage, startupError: null })
+  assert.equal(av.actions[0].action, 'open-cache')
+  assert.equal(av.actions[0].primary, true)
 })
 
 test('save import results and option changes render localized, escaped labels', async () => {

@@ -1088,6 +1088,8 @@ export default {
   "Apply the recommended Series profile, fix mid-VRAM Native/FG 3×–4×, and set Prepare Shaders Full.": "Aplica el perfil Series recomendado, corrige Native/FG 3×–4× con VRAM media y establece Prepare Shaders en completo.",
   "Review PC recommendations ({0})": "Revisar recomendaciones para el PC ({0})",
   "Turn off Ray Reconstruction": "Desactivar Ray Reconstruction",
+  "Turn off DLSS INT8": "Desactivar DLSS INT8",
+  "DLSS INT8 with Frame Generation on ~10–12 GB NVIDIA (e.g. RTX 3080) often crashes in game code. Prefer DLSS INT8 Off or Frame Generation Off.": "DLSS INT8 con generación de fotogramas en NVIDIA de ~10–12 GB (p. ej. RTX 3080) suele fallar en el código del juego. Prefiere desactivar INT8 o la generación de fotogramas.",
   "Ultrawide with a fixed Resolution undersizes the back-buffer and can assert (0x80000003). Set Resolution to Default.": "Ultrawide con una Resolución fija reduce el back-buffer y puede fallar (0x80000003). Pon la Resolución en Predeterminada.",
   "Set Resolution to Default": "Poner Resolución en Predeterminada",
   "Ultrawide + Frame Generation often presents no generated frames and burns VRAM on ~12 GB cards. Prefer Frame Generation Off.": "Ultrawide + Frame Generation a menudo no muestra fotogramas generados y consume VRAM en tarjetas de ~12 GB. Prefiere Frame Generation desactivada.",

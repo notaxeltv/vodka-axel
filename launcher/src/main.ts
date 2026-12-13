@@ -1,6 +1,7 @@
 import {
   graphicsStackMatches,
   isMidVramDesktop,
+  midVramInt8FrameGenRisky,
   midVramRayReconstructionRisky,
   presetDriftFromState,
   recommendedGraphicsStack,
@@ -533,6 +534,50 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       text: 'Unsupported game build. Choose a folder with an unmodified game_scarlett_master.exe from a supported build.',
       actions: [{ label: 'Choose Folder', action: 'notice-pick-game', primary: true }, logs],
     }
+  }
+  if (/unimplemented import/i.test(raw)) {
+    return {
+      text: raw,
+      actions: [{ label: 'Choose Folder', action: 'notice-pick-game', primary: true }, logs],
+    }
+  }
+  if (/os error 998/i.test(raw)) {
+    return {
+      text: raw,
+      actions: [{ label: t('Open shader cache'), action: 'open-cache', primary: true }, logs],
+    }
+  }
+  if (/Heap corruption \(0xC0000374\)/i.test(raw)) {
+    return {
+      text: raw,
+      actions: [{ label: t('Turn off Frame Generation'), action: 'disable-frame-generation', primary: true }, logs],
+    }
+  }
+  if (/Ultrawide \+ fixed Resolution/i.test(raw)) {
+    return {
+      text: raw,
+      actions: [{ label: t('Set Resolution to Default'), action: 'ultrawide-resolution-default', primary: true }, logs],
+    }
+  }
+  if (
+    /D3D12 XDXR Error/i.test(raw) ||
+    (/0xE06D7363/i.test(raw) && /Agility SDK|D3D12 \/ Agility/i.test(raw))
+  ) {
+    return {
+      text: raw,
+      actions: [{ label: 'Open Runtimes', action: 'notice-open-runtimes', primary: true }, logs],
+    }
+  }
+  if (/inside game code/i.test(raw) || /restore unmodified.*\.rpf/i.test(raw)) {
+    const crashActions: NoticeAction[] = [
+      { label: t('Turn off Frame Generation'), action: 'disable-frame-generation', primary: true },
+    ]
+    const int8 = String(config.launch.dlssInt8 ?? 'off').trim().toLowerCase()
+    if (/DLSS INT8 Off/i.test(raw) || (int8 !== '' && int8 !== 'off')) {
+      crashActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
+    }
+    crashActions.push(logs)
+    return { text: raw, actions: crashActions }
   }
   // Refine the backend's diagnosis, never a code embedded in a panic or quoted game output.
   // In particular, 0xC0000409 alone says nothing about VRAM (#216).
@@ -1946,6 +1991,15 @@ function midVramRrIsRisky(): boolean {
   })
 }
 
+function midVramInt8FgIsRisky(): boolean {
+  return midVramInt8FrameGenRisky({
+    kind: gpuKind(),
+    vramGiB: vramGiB(),
+    frameGeneration: settingValue('frame_generation'),
+    dlssInt8: String(config.launch.dlssInt8 ?? ''),
+  })
+}
+
 function ultrawideResolutionIsRisky(): boolean {
   return ultrawideResolutionConflict({
     ultrawide: !!config.launch.ultrawide,
@@ -2033,6 +2087,18 @@ function renderMidVramRiskCallouts(): string {
       </div>
       <div class="callout-actions">
         <button type="button" class="btn sm primary" data-action="disable-ray-reconstruction">${tx('Turn off Ray Reconstruction')}</button>
+      </div>
+    </div>`
+  }
+  if (midVramInt8FgIsRisky()) {
+    html += `
+    <div class="callout" role="note">
+      <div class="callout-body">
+        <span class="callout-icon">${icons.info}</span>
+        <p class="callout-text">${tx('DLSS INT8 with Frame Generation on ~10–12 GB NVIDIA (e.g. RTX 3080) often crashes in game code. Prefer DLSS INT8 Off or Frame Generation Off.')}</p>
+      </div>
+      <div class="callout-actions">
+        <button type="button" class="btn sm primary" data-action="disable-dlss-int8">${tx('Turn off DLSS INT8')}</button>
       </div>
     </div>`
   }
@@ -4440,6 +4506,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       await flushSettingWrites(t('Frame Generation Off'))
       refreshSettingsViewPreservingFocus()
       updateQuickGraphics()
+      break
+    case 'disable-dlss-int8':
+      await setLaunchOptionValue('dlssInt8', 'off')
       break
     case 'play-anyway':
       presetDriftLaunchHinted = true

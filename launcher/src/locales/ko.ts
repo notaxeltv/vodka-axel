@@ -1301,6 +1301,8 @@ export default {
   "Apply the recommended Series profile, fix mid-VRAM Native/FG 3×–4×, and set Prepare Shaders Full.": "권장 Series 프로필을 적용하고, 중간 VRAM에서 Native/FG 3×–4×를 수정한 뒤 Prepare Shaders를 전체로 설정하세요.",
   "Review PC recommendations ({0})": "PC 권장 사항 확인 ({0})",
   "Turn off Ray Reconstruction": "레이 리컨스트럭션 끄기",
+  "Turn off DLSS INT8": "DLSS INT8 끄기",
+  "DLSS INT8 with Frame Generation on ~10–12 GB NVIDIA (e.g. RTX 3080) often crashes in game code. Prefer DLSS INT8 Off or Frame Generation Off.": "약 10–12GB NVIDIA(예: RTX 3080)에서 DLSS INT8과 프레임 생성을 함께 쓰면 게임 코드에서 자주 충돌합니다. INT8 또는 프레임 생성을 끄는 것을 권장합니다.",
   "Ultrawide with a fixed Resolution undersizes the back-buffer and can assert (0x80000003). Set Resolution to Default.": "울트라와이드와 고정 해상도를 함께 쓰면 백버퍼가 작아져 assert(0x80000003)가 날 수 있습니다. 해상도를 기본값으로 설정하세요.",
   "Set Resolution to Default": "해상도를 기본값으로 설정",
   "Ultrawide + Frame Generation often presents no generated frames and burns VRAM on ~12 GB cards. Prefer Frame Generation Off.": "울트라와이드 + 프레임 생성은 생성된 프레임이 안 나오고 ~12 GB 카드에서 VRAM을 많이 씁니다. 프레임 생성을 끄는 편이 낫습니다.",

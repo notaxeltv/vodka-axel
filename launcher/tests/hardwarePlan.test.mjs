@@ -4,6 +4,7 @@ import {
   graphicsStackFamilyDrift,
   graphicsStackMatches,
   isMidVramDesktop,
+  midVramInt8FrameGenRisky,
   midVramRayReconstructionRisky,
   presetDriftFromState,
   recommendedGraphicsStack,
@@ -90,6 +91,48 @@ test('midVramRayReconstructionRisky on ~10–12 GB NVIDIA (#782)', () => {
   )
   assert.equal(
     midVramRayReconstructionRisky({ kind: 'nvidia', vramGiB: 8, rayReconstruction: 'on' }),
+    false,
+  )
+})
+
+test('midVramInt8FrameGenRisky on ~10–12 GB NVIDIA (#1484)', () => {
+  assert.equal(
+    midVramInt8FrameGenRisky({
+      kind: 'nvidia',
+      vramGiB: 12,
+      frameGeneration: '2x',
+      dlssInt8: 'm-perf',
+    }),
+    true,
+  )
+  assert.equal(
+    midVramInt8FrameGenRisky({ nvidia: true, vramGiB: 10, frameGeneration: '2x', dlssInt8: 'on' }),
+    true,
+  )
+  assert.equal(
+    midVramInt8FrameGenRisky({
+      kind: 'nvidia',
+      vramGiB: 12,
+      frameGeneration: 'off',
+      dlssInt8: 'm-perf',
+    }),
+    false,
+  )
+  assert.equal(
+    midVramInt8FrameGenRisky({
+      kind: 'nvidia',
+      vramGiB: 12,
+      frameGeneration: '2x',
+      dlssInt8: 'off',
+    }),
+    false,
+  )
+  assert.equal(
+    midVramInt8FrameGenRisky({ kind: 'amd', vramGiB: 12, frameGeneration: '2x', dlssInt8: 'm-perf' }),
+    false,
+  )
+  assert.equal(
+    midVramInt8FrameGenRisky({ kind: 'nvidia', vramGiB: 16, frameGeneration: '2x', dlssInt8: 'm-perf' }),
     false,
   )
 })

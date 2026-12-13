@@ -1469,9 +1469,9 @@ fn diagnose_run_with(
                 if lower.contains("mfg unlocker: not loaded")
                     || lower.contains("dlss int8 provides frame generation")
                 {
-                    "Crash (0xC0000005 inside game code): Try Frame Generation Off or DLSS INT8 Off. Check that your Windows pagefile is System Managed (at least 2x RAM) and verify your game .rpf files are not corrupted.".into()
+                    "Crash (0xC0000005 inside game code): Try Frame Generation Off or DLSS INT8 Off. Check that your Windows pagefile is System Managed (at least 2x RAM) and restore unmodified .rpf files (modified packs.rpf often crashes here).".into()
                 } else {
-                    "Crash (0xC0000005 inside game code): Check that your Windows pagefile is System Managed (at least 2x RAM) and verify your game .rpf files are not corrupted.".into()
+                    "Crash (0xC0000005 inside game code): Check that your Windows pagefile is System Managed (at least 2x RAM) and restore unmodified .rpf files (modified packs.rpf often crashes here).".into()
                 }
             } else if lower.contains("mfg unlocker: not loaded")
                 || lower.contains("dlss int8 provides frame generation")
@@ -1569,6 +1569,10 @@ fn cpp_specific_hint(lower: &str) -> Option<&'static str> {
     {
         Some(
             "Windows ran out of memory: set your pagefile to System Managed and close other heavy apps.",
+        )
+    } else if lower.contains("d3d12 xdxr error") {
+        Some(
+            "D3D12 / Agility SDK initialization failed: open Runtimes → verify Direct3D 12 Agility SDK, set vodka.exe to High Performance NVIDIA GPU in Windows Graphics Settings, and close overlays (RivaTuner/MSI Afterburner).",
         )
     } else if lower.contains("sl.") || lower.contains("mfgunlocker") || lower.contains("nvngx") {
         Some(
@@ -2054,6 +2058,7 @@ mod tests {
         let message = diagnose_run(Kind::Play, Some(0xE06D_7363_u32 as i32), None, tail);
         assert!(message.contains("0xE06D7363"), "{message}");
         assert!(message.contains("D3D12 XDXR Error:"), "{message}");
+        assert!(message.contains("Agility SDK"), "{message}");
         let message = diagnose_run(Kind::Play, Some(0xE06D_7363_u32 as i32), None, "");
         assert!(message.contains("Update your GPU driver"), "{message}");
         assert!(!message.contains("exit code"), "{message}");

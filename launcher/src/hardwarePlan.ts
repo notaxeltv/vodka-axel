@@ -98,6 +98,22 @@ export function midVramRayReconstructionRisky(params: {
   return String(params.rayReconstruction ?? '').trim().toLowerCase() === 'on'
 }
 
+export function midVramInt8FrameGenRisky(params: {
+  kind?: GpuKind
+  nvidia?: boolean
+  vramGiB: number
+  frameGeneration: string
+  dlssInt8: string
+}): boolean {
+  const kind = params.kind ?? (params.nvidia == null ? undefined : params.nvidia ? 'nvidia' : 'amd')
+  if (kind !== 'nvidia') return false
+  if (!isMidVramDesktop(params.vramGiB)) return false
+  const fg = String(params.frameGeneration ?? '').trim().toLowerCase()
+  if (fg === '' || fg === 'off' || fg === 'default' || fg === '0') return false
+  const int8 = String(params.dlssInt8 ?? '').trim().toLowerCase()
+  return int8 !== '' && int8 !== 'off'
+}
+
 /** Ultrawide + a fixed Resolution undersizes the back-buffer and asserts (#428). */
 export function ultrawideResolutionConflict(params: {
   ultrawide: boolean

@@ -1329,6 +1329,8 @@ export default {
   "Apply the recommended Series profile, fix mid-VRAM Native/FG 3×–4×, and set Prepare Shaders Full.": "套用建議的 Series 設定檔，修正中等 VRAM 下的 Native/FG 3×–4×，並將 Prepare Shaders 設為完整。",
   "Review PC recommendations ({0})": "查看電腦最佳化建議（{0}）",
   "Turn off Ray Reconstruction": "關閉光線重建",
+  "Turn off DLSS INT8": "關閉 DLSS INT8",
+  "DLSS INT8 with Frame Generation on ~10–12 GB NVIDIA (e.g. RTX 3080) often crashes in game code. Prefer DLSS INT8 Off or Frame Generation Off.": "在約 10–12 GB 顯存的 NVIDIA 顯示卡（如 RTX 3080）上，DLSS INT8 與幀生成同時啟用常在遊戲程式碼中當機。建議關閉 INT8 或幀生成。",
   "Ultrawide with a fixed Resolution undersizes the back-buffer and can assert (0x80000003). Set Resolution to Default.": "超寬螢幕搭配固定解析度會縮小後緩衝區，可能造成斷言失敗（0x80000003）。請將解析度設為預設。",
   "Set Resolution to Default": "將解析度設為預設",
   "Ultrawide + Frame Generation often presents no generated frames and burns VRAM on ~12 GB cards. Prefer Frame Generation Off.": "超寬螢幕 + 幀生成常不出生成幀，並在約 12 GB 顯示記憶體的顯示卡上耗盡 VRAM。建議關閉幀生成。",

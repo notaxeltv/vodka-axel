@@ -1088,6 +1088,8 @@ export default {
   "Apply the recommended Series profile, fix mid-VRAM Native/FG 3×–4×, and set Prepare Shaders Full.": "طبّق ملف Series الموصى به، وعالج وضع Native/FG 3×–4× على بطاقات VRAM المتوسطة، واضبط Prepare Shaders على Full.",
   "Review PC recommendations ({0})": "مراجعة توصيات الكمبيوتر ({0})",
   "Turn off Ray Reconstruction": "إيقاف إعادة بناء الأشعة",
+  "Turn off DLSS INT8": "إيقاف DLSS بتقنية INT8",
+  "DLSS INT8 with Frame Generation on ~10–12 GB NVIDIA (e.g. RTX 3080) often crashes in game code. Prefer DLSS INT8 Off or Frame Generation Off.": "تشغيل DLSS بتقنية INT8 مع توليد الإطارات على بطاقات NVIDIA بحوالي 10–12 غيغابايت (مثل RTX 3080) يتعطل غالبًا داخل كود اللعبة. يُفضَّل إيقاف INT8 أو إيقاف توليد الإطارات.",
   "Ultrawide with a fixed Resolution undersizes the back-buffer and can assert (0x80000003). Set Resolution to Default.": "الشاشة فائقة العرض مع دقة ثابتة تصغّر المخزن الخلفي وقد تتوقف بـ (0x80000003). عيّن الدقة إلى الافتراضي.",
   "Set Resolution to Default": "تعيين الدقة إلى الافتراضي",
   "Ultrawide + Frame Generation often presents no generated frames and burns VRAM on ~12 GB cards. Prefer Frame Generation Off.": "الشاشة فائقة العرض + توليد الإطارات غالباً لا يعرض إطارات مولَّدة ويستهلك ذاكرة الفيديو على بطاقات ~12 غيغابايت. يُفضَّل إيقاف توليد الإطارات.",
