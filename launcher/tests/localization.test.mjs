@@ -423,7 +423,7 @@ test('startup recovery renders localized notices and opens only the relevant des
   const avMessage =
     'Play hit LoadLibraryExW os error 998 (0x00000001). Clear cache\\images, close overlays/antivirus, and try Play again.'
   const av = state.refineFailureNotice({ message: avMessage, startupError: null })
-  assert.equal(av.actions[0].action, 'open-cache')
+  assert.equal(av.actions[0].action, 'open-images-cache')
   assert.equal(av.actions[0].primary, true)
 })
 
