@@ -465,6 +465,13 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.equal(vramOom.actions[0].action, 'switch-series-s')
   assert.equal(vramOom.actions[0].primary, true)
   assert.equal(vramOom.actions[1].action, 'notice-open-graphics')
+  assert.equal(vramOom.actions[2].action, 'enable-gpu-crash-diagnostics')
+  const gpuHang = state.refineFailureNotice({ message: 'GPU failure (0x887A0005)', startupError: null })
+  assert.ok(gpuHang.actions.some(a => a.action === 'enable-gpu-crash-diagnostics'))
+  state.config.launch.gpuCrashDiagnostics = true
+  const gpuHangLogged = state.refineFailureNotice({ message: 'GPU failure (0x887A0006)', startupError: null })
+  assert.ok(!gpuHangLogged.actions.some(a => a.action === 'enable-gpu-crash-diagnostics'))
+  state.config.launch.gpuCrashDiagnostics = false
   state.setupChecks = [{ id: 'gpupref', fix: true, detail: 'This PC has more than one GPU.' }]
   const bare409 = state.refineFailureNotice({ message: 'internal VODKA error: 0xc0000409', startupError: null })
   assert.equal(bare409.actions[0].action, 'setup-gpupref')

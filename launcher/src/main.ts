@@ -779,6 +779,9 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       action: 'notice-open-graphics',
       primary: vramActions.length === 0,
     })
+    if (!config.launch.gpuCrashDiagnostics) {
+      vramActions.push({ label: t('Turn on GPU crash details'), action: 'enable-gpu-crash-diagnostics' })
+    }
     vramActions.push({ label: t('Open Logs Folder'), action: 'open-logs' })
     return {
       text: t('{0}. {1} If this continues, share your logs.', prefix, nextStep),
@@ -1793,6 +1796,45 @@ function renderAmdGpuBannerOnPlay(): string {
     </div>`
 }
 
+function renderPrepareBannerOnPlay(): string {
+  const lazy = Boolean(config.launch.lazyPipelines)
+  if (config.launch.prepareMode === 'full' && !lazy) return ''
+  const sub =
+    lazy && config.launch.prepareMode === 'full'
+      ? tx('Lazy Pipeline Compilation is on. Turn it off after a Full Prepare so new areas hitch less.')
+      : tx('Set Prepare Shaders to Full and turn Lazy Pipeline Compilation Off so new areas hitch less after Prepare.')
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Shader preparation is not Full')}</strong>
+          <span class="mfg-inline-sub">${sub}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="prepare-full">${tx('Set Prepare Full')}</button>
+      </div>
+    </div>`
+}
+
+function renderHdrBannerOnPlay(): string {
+  if (settingValue('hdr') !== 'on') return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('HDR')}</strong>
+          <span class="mfg-inline-sub">${tx('HDR is on in the game — enable HDR in Windows Display settings first, then restart Play.')}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="notice-open-graphics">${tx('Open Graphics Settings')}</button>
+      </div>
+    </div>`
+}
+
 function renderDualSenseBannerOnPlay(): string {
   if (config.launch.dsInput !== 'native') return ''
   return `
@@ -1834,6 +1876,7 @@ function renderOverlayRemapperBannerOnPlay(): string {
   if (overlayWarn && fgActive) {
     sub += ` ${tx('Frame Generation is on: close overlays first.')}`
   }
+  sub += ` ${tx('If F10 leaves the cursor stuck, Alt+Tab back into the game or press F10 again.')}`
   return `
     <div class="mfg-inline-bar is-missing">
       <div class="mfg-inline-info">
@@ -1977,6 +2020,8 @@ function renderQuickGraphicsInner(): string {
     ${renderGpuPreferenceBannerOnPlay()}
     ${renderAmdGpuBannerOnPlay()}
     ${renderOverlayRemapperBannerOnPlay()}
+    ${renderPrepareBannerOnPlay()}
+    ${renderHdrBannerOnPlay()}
     ${renderDualSenseBannerOnPlay()}
     ${renderMfgBannerOnPlay()}`
 }
@@ -2192,6 +2237,16 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
 
   let desc = dim.disabled && dim.offHint ? dim.offHint : field.description
   let extraAction = ''
+
+  if (field.key === 'prepareMode' && val !== 'full') {
+    extraAction = `<button type="button" class="btn sm" data-action="prepare-full"><span>${tx('Set Prepare Full')}</span></button>`
+  }
+  if (field.key === 'lazyPipelines' && val === true) {
+    extraAction = `<button type="button" class="btn sm" data-action="prepare-full"><span>${tx('Set Prepare Full')}</span></button>`
+  }
+  if (field.key === 'gpuCrashDiagnostics' && val !== true) {
+    extraAction = `<button type="button" class="btn sm" data-action="enable-gpu-crash-diagnostics"><span>${tx('Turn on GPU crash details')}</span></button>`
+  }
 
   if (field.key === 'dsInput' && val === 'native') {
     desc = t('Other controllers pause while a PlayStation controller is connected.')
@@ -4423,6 +4478,16 @@ function applyRecommendedNotice(): string {
   return t('FSR Quality + FSR FG 2×')
 }
 
+async function applyPrepareFull(): Promise<void> {
+  if (isBusyProcess() || runtimeBusy || modsBusy || updateInstalling || setupBusy) return
+  config.launch.prepareMode = 'full'
+  config.launch.lazyPipelines = false
+  await saveConfig(t('Prepare Shaders: Full · Lazy Off')).catch(() => undefined)
+  refreshSettingsViewPreservingFocus()
+  updateQuickGraphics()
+  updateFactsBar()
+}
+
 async function applyBestPreset(): Promise<void> {
   if (isBusyProcess() || runtimeBusy || modsBusy || updateInstalling || setupBusy) return
   const preset = recommendedPreset()
@@ -4879,6 +4944,13 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       drawSettingsTabContent()
       break
     }
+    case 'prepare-full':
+      await applyPrepareFull()
+      break
+    case 'enable-gpu-crash-diagnostics':
+      await setLaunchOptionValue('gpuCrashDiagnostics', true)
+      setNotice(t('Enabled GPU crash details. Reproduce the hang once, then share launcher.log (Console → Open Logs Folder).'))
+      break
     case 'apply-best-preset':
       await applyBestPreset()
       break
