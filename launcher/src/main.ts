@@ -1317,6 +1317,32 @@ function renderXessBannerOnPlay(): string {
     </div>`
 }
 
+function presetDrift(): boolean {
+  if (seriesXNativeIsRisky() || seriesXHighFgIsRisky()) return true
+  const preset = recommendedPreset()
+  if (!preset) return false
+  if (config.launch.console !== preset.console) return true
+  if (preset.texture !== 'default' && settingValue('texture_detail') !== preset.texture) return true
+  return false
+}
+
+function renderPresetDriftBannerOnPlay(): string {
+  if (!presetDrift()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Graphics not tuned for this PC')}</strong>
+          <span class="mfg-inline-sub">${tx('Apply Series profile, DLSS/FSR Quality, FG 2×, rendering threads and Prepare Shaders Full.')}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx('Apply recommended')}</button>
+      </div>
+    </div>`
+}
+
 function renderQuickGraphicsInner(): string {
   const up = settingValue('upscaler')
   const fg = settingValue('frame_generation')
@@ -1333,6 +1359,7 @@ function renderQuickGraphicsInner(): string {
       </div>`
 
   return `
+    ${renderPresetDriftBannerOnPlay()}
     <div class="quick-grid">
       ${row(
         t('Console profile'),
@@ -1405,7 +1432,15 @@ function renderFactsBarInner(): string {
     <button type="button" class="fact-item clickable" id="fact-runtimes" data-tab="Runtimes">
       <span class="dot ${!runtimesChecked ? 'hollow' : rtOk ? 'ok' : 'warn'}"></span>
       <span>${esc(rtLabel)}</span>
+    </button>${
+      ready && presetDrift()
+        ? `
+    <button type="button" class="fact-item clickable" data-action="apply-best-preset" title="${tx('Apply the recommended settings for this PC')}">
+      <span class="dot warn"></span>
+      <span>${tx('Tune graphics')}</span>
     </button>`
+        : ''
+    }`
 }
 
 function updateFactsBar(): void {
@@ -3548,6 +3583,10 @@ function setLaunchOptionValue(key: keyof LaunchOptions, value: string | boolean 
     : value == null ? t('Default') : formatChoiceLabel(String(value))
   void saveConfig(`${label}: ${valStr}`).catch(() => undefined)
   refreshSettingsViewPreservingFocus()
+  if (key === 'console' || key === 'subrenderWorkers' || key === 'prepareMode' || key === 'lazyPipelines') {
+    updateQuickGraphics()
+    updateFactsBar()
+  }
 }
 
 function handleLaunchInput(target: HTMLInputElement | HTMLSelectElement, key: keyof LaunchOptions): void {
@@ -3578,6 +3617,14 @@ function applyHardwareLaunchTweaks(preset: { console: string; texture: string } 
   }
   if (hardware && hardware.logicalCores >= 16 && config.launch.subrenderWorkers < 8) {
     config.launch.subrenderWorkers = 8
+    launchChanged = true
+  }
+  if (config.launch.prepareMode !== 'full') {
+    config.launch.prepareMode = 'full'
+    launchChanged = true
+  }
+  if (config.launch.lazyPipelines) {
+    config.launch.lazyPipelines = false
     launchChanged = true
   }
   const nvidia = isNvidiaGpu()
@@ -3643,6 +3690,8 @@ function applyBestPreset(): void {
     : t('FSR Quality + FSR FG 2×')
   void flushSettingWrites(notice)
   refreshSettingsViewPreservingFocus()
+  updateQuickGraphics()
+  updateFactsBar()
 }
 
 async function resetActiveSettingsTab(): Promise<void> {
@@ -3691,7 +3740,7 @@ async function resetActiveSettingsTab(): Promise<void> {
   }
 
   drawSettingsTabContent()
-  if (launchChanged) await saveConfig(t('{0} reset', t(tabLabel)))
+  if (launchChanged) await saveConfig()
   await flushSettingWrites(t('{0} reset', t(tabLabel)))
 }
 

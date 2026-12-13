@@ -226,7 +226,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'prepareMode',
     label: 'Shader preparation',
-    description: 'Full prepares the most before play. Balanced uses your play history. Fast saves time but may cause more stutter in new areas.',
+    description: 'Full prepares the most before play (best on 32 GB+). Balanced uses your play history. Fast saves time but may stutter in new areas.',
     control: 'select',
     choices: [['full', 'Full'], ['balanced', 'Balanced'], ['fast', 'Fast']],
   },
@@ -239,7 +239,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'lazyPipelines',
     label: 'Lazy Pipeline Compilation',
-    description: 'Loads faster but new areas may stutter the first time.',
+    description: 'Loads faster but new areas may stutter the first time. Keep Off after a Full Prepare Shaders pass.',
     control: 'toggle',
   },
   {
