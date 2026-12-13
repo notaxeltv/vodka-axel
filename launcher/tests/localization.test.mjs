@@ -123,6 +123,8 @@ test('PlayStation input uses one localized select and preserves effects while SD
       }
       if (value !== 'sdl') continue
       assert.ok(html.includes('SDL3.dll') && html.includes('USB'), code)
+      assert.match(html, /<\/div><button type="button" class="btn sm" data-action="ds-input-auto">/)
+      assert.doesNotMatch(html, /data-runtime="sdl"/)
       for (const checked of [true, false]) {
         const target = Object.assign(new state.HTMLInputElement(), { type: 'checkbox', checked, reportValidity: () => true })
         state.handleLaunchInput(target, 'dsHaptics')
@@ -134,7 +136,9 @@ test('PlayStation input uses one localized select and preserves effects while SD
       assert.ok(!render(input).includes(warning))
       for (const property of ['missing', 'mismatched']) {
         sdl[property] = ['SDL3.dll']
-        assert.ok(render(input).includes(warning), code)
+        const row = render(input)
+        assert.ok(row.includes(warning), code)
+        assert.match(row, /<\/div><button type="button" class="btn sm" data-action="ds-input-auto">[\s\S]*<button type="button" class="btn sm" data-runtime="sdl" data-unavailable="true">/)
         sdl[property] = []
       }
     }

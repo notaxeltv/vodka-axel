@@ -1553,6 +1553,63 @@ function renderMfgBannerOnPlay(): string {
     </div>`
 }
 
+function renderAgilityBannerOnPlay(): string {
+  if (!runtimesChecked) return ''
+  const agility = packages.find(pkg => pkg.id === 'agility')
+  if (!agility) return ''
+  const missing = agility.status === 'Missing' || agility.missing.length > 0
+  const mismatched = agility.mismatched.length > 0
+  if (!missing && !mismatched) return ''
+  const unavailable = !config.paths?.larpExe
+  const disabled = unavailable || runtimeBusy || isBusyProcess() || updateInstalling
+  const repair = mismatched
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Direct3D 12 Agility SDK')}</strong>
+          <span class="mfg-inline-sub">${
+            repair
+              ? tx('D3D12Core.dll next to vodka.exe does not match the verified Agility SDK. Repair it before Play (0x887E0003).')
+              : tx('Play needs D3D12Core.dll beside vodka.exe. Install the Agility SDK from Runtimes.')
+          }</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-runtime="agility" data-unavailable="${unavailable}"${disabled ? ' disabled' : ''}>
+          ${icons.download}<span>${tx(repair ? 'Repair Agility SDK' : 'Install Agility SDK')}</span>
+        </button>
+      </div>
+    </div>`
+}
+
+function renderSdlBannerOnPlay(): string {
+  if (!runtimesChecked || config.launch.dsInput !== 'sdl') return ''
+  const sdl = packages.find(pkg => pkg.id === 'sdl')
+  if (!sdl) return ''
+  const dllBad = sdl.missing.includes('SDL3.dll') || sdl.mismatched.includes('SDL3.dll')
+  if (!dllBad && sdl.status !== 'Missing') return ''
+  const unavailable = !config.paths?.larpExe
+  const disabled = unavailable || runtimeBusy || isBusyProcess() || updateInstalling
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('SDL3.dll')}</strong>
+          <span class="mfg-inline-sub">${tx('SDL PlayStation input needs SDL3.dll next to vodka.exe. Install it or switch to Auto.')}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-runtime="sdl" data-unavailable="${unavailable}"${disabled ? ' disabled' : ''}>
+          ${icons.download}<span>${tx('Install SDL3')}</span>
+        </button>
+        <button type="button" class="btn sm" data-action="ds-input-auto">${tx('Switch to Auto')}</button>
+      </div>
+    </div>`
+}
+
 function renderXessBannerOnPlay(): string {
   if (!runtimesChecked) return ''
   const up = settingValue('upscaler')
@@ -2076,6 +2133,8 @@ function renderQuickGraphicsInner(): string {
         renderSegmentedHtml('setting', 'frame_rate', settingValue('frame_rate'), segmentedTitleControls.frame_rate),
       )}
     </div>
+    ${renderAgilityBannerOnPlay()}
+    ${renderSdlBannerOnPlay()}
     ${renderXessBannerOnPlay()}
     ${renderForeignShadersBannerOnPlay()}
     ${renderGamefilesBannerOnPlay()}
@@ -2331,6 +2390,7 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
     const sdl = runtimesChecked && packages.find(pkg => pkg.id === 'sdl')
     if (sdl && (sdl.missing.includes('SDL3.dll') || sdl.mismatched.includes('SDL3.dll'))) {
       desc += ' ' + t('Check SDL3.dll in Runtimes or in your custom SDL folder.')
+      extraAction += `<button type="button" class="btn sm" data-runtime="sdl" data-unavailable="${!config.paths?.larpExe}"><span>${tx('Install SDL3')}</span></button>`
     }
   }
 
