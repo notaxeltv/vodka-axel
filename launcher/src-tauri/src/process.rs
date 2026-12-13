@@ -1026,8 +1026,13 @@ impl Runner {
                         if kind == Kind::Profile && report.exit.code() == Some(2) {
                             "NVIDIA shader profile requires administrator rights".into()
                         } else {
-                            let (message, startup_error) =
-                                diagnose_exit(kind, &report, &root, &config.paths.data_dir);
+                            let (message, startup_error) = diagnose_exit(
+                                kind,
+                                &report,
+                                &root,
+                                &config.paths.data_dir,
+                                config.launch.ultrawide,
+                            );
                             output.status.startup_error = startup_error;
                             if let Some(hint) = report.diagnostics.packs_hint(kind, report.exit.code())
                             {
@@ -1273,12 +1278,13 @@ fn diagnose_exit(
     report: &RunReport,
     root: &Path,
     data_dir: &Path,
+    ultrawide: bool,
 ) -> (String, Option<StartupError>) {
     let tail = crash_tail(report, root, data_dir);
     let code = report.exit.code();
     let diagnostics = &report.diagnostics;
     // Keep the original diagnosis in launcher.log even when the UI offers recovery.
-    let message = diagnose_run(kind, code, diagnostics.panic.as_deref(), &tail);
+    let message = diagnose_run_with(kind, code, diagnostics.panic.as_deref(), &tail, ultrawide);
     (message, diagnostics.startup_error(kind, code, &tail))
 }
 
@@ -1371,7 +1377,22 @@ fn unimplemented_import(crash_tail: &str) -> Option<(&str, &str)> {
     None
 }
 
-fn diagnose_run(kind: Kind, code: Option<i32>, panic: Option<&str>, crash_tail: &str) -> String {
+fn diagnose_run(
+    kind: Kind,
+    code: Option<i32>,
+    panic: Option<&str>,
+    crash_tail: &str,
+) -> String {
+    diagnose_run_with(kind, code, panic, crash_tail, false)
+}
+
+fn diagnose_run_with(
+    kind: Kind,
+    code: Option<i32>,
+    panic: Option<&str>,
+    crash_tail: &str,
+    ultrawide: bool,
+) -> String {
     let Some(raw) = code else {
         return format!("{} ended unexpectedly", kind.label());
     };
@@ -1463,6 +1484,9 @@ fn diagnose_run(kind: Kind, code: Option<i32>, panic: Option<&str>, crash_tail: 
         0xC000_0409 => {
             format!("{} stopped unexpectedly (0xC0000409). This code alone does not identify the cause. Check launcher.log for the last error (Console → Open Logs Folder).", kind.label())
         }
+        0xC000_0374 => {
+            "Heap corruption (0xC0000374): Try Frame Generation Off, close overlays (RivaTuner, MSI Afterburner, Discord), ensure Windows pagefile is System Managed, and check crashes.log in Open Logs Folder.".into()
+        }
         0x8000_0003 => {
             if game_offset == Some(0x3e42541) {
                 "Game Assertion (0x80000003): Missing data\\ttdb\\graphics\\ttdb_graphics.ttpf in your game folder. Re-verify your game dump.".into()
@@ -1474,6 +1498,11 @@ fn diagnose_run(kind: Kind, code: Option<i32>, panic: Option<&str>, crash_tail: 
                 "Game Assertion (0x80000003): Corrupted or truncated .rpf archive in your game folder. Re-copy your game files.".into()
             } else if matches!(game_offset, Some(0x2215c35 | 0x23cf683)) {
                 "30-Second Hang Watchdog (0x80000003): First-time shader/pipeline compile took over 30s. Simply click Play again — compiled shaders are already saved!".into()
+            } else if game_offset == Some(0x56a2afd)
+                || (ultrawide
+                    && (lower.contains("back-buffer") || lower.contains("back buffer")))
+            {
+                "Ultrawide + fixed Resolution undersizes the back-buffer (0x80000003). Set Resolution to Default while Ultrawide is on, then check crashes.log.".into()
             } else {
                 "Game Assertion / Breakpoint (0x80000003): Check data\\7952987A\\crashes.log for the +0x offset, or verify your game files.".into()
             }
@@ -1839,7 +1868,7 @@ mod tests {
             compatibility_mode: false,
             diagnostics: diagnostics(&[PIECES]),
         };
-        let diagnose = || diagnose_exit(Kind::Play, &report, temp.path(), Path::new(""));
+        let diagnose = || diagnose_exit(Kind::Play, &report, temp.path(), Path::new(""), false);
         let log = data.join("crashes.log");
         fs::write(
             &log,
@@ -1855,6 +1884,42 @@ mod tests {
         let (message, hint) = diagnose();
         assert!(message.contains("os error 1455"));
         assert_eq!(hint, None);
+    }
+
+    #[test]
+    fn heap_corruption_gets_fg_and_overlay_advice() {
+        let message = diagnose_run(Kind::Play, Some(0xC000_0374_u32 as i32), None, "");
+        assert!(message.contains("0xC0000374"), "{message}");
+        assert!(message.contains("Frame Generation Off"), "{message}");
+        assert!(
+            message.contains("RivaTuner") && message.contains("MSI") && message.contains("Discord"),
+            "{message}"
+        );
+        assert!(message.contains("pagefile") && message.contains("crashes.log"), "{message}");
+    }
+
+    #[test]
+    fn ultrawide_back_buffer_assertion_is_named() {
+        let code = Some(0x8000_0003_u32 as i32);
+        let by_offset = "unhandled exception 0x80000003 at larp-image-test.dll+0x56a2afd";
+        let by_offset_msg = diagnose_run(Kind::Play, code, None, by_offset);
+        assert!(
+            by_offset_msg.contains("Ultrawide") && by_offset_msg.contains("Resolution"),
+            "{by_offset_msg}"
+        );
+
+        let by_text = "unhandled exception 0x80000003 at larp-image-test.dll+0x123456\n\
+                       title said: back-buffer pool exhausted";
+        let with_ultrawide = diagnose_run_with(Kind::Play, code, None, by_text, true);
+        assert!(
+            with_ultrawide.contains("Ultrawide") && with_ultrawide.contains("back-buffer"),
+            "{with_ultrawide}"
+        );
+        let without = diagnose_run_with(Kind::Play, code, None, by_text, false);
+        assert!(
+            !without.contains("Ultrawide"),
+            "{without}"
+        );
     }
 
     #[test]

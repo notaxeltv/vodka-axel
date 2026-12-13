@@ -10,6 +10,8 @@ import {
   recommendedPresetFromVram,
   seriesXHighFgRisky,
   seriesXNativeRisky,
+  ultrawideFrameGenerationRisky,
+  ultrawideResolutionConflict,
 } from '../src/hardwarePlan.ts'
 
 test('recommendedPresetFromVram follows VRAM bands', () => {
@@ -90,6 +92,23 @@ test('midVramRayReconstructionRisky on ~10–12 GB NVIDIA (#782)', () => {
     midVramRayReconstructionRisky({ kind: 'nvidia', vramGiB: 8, rayReconstruction: 'on' }),
     false,
   )
+})
+
+test('ultrawideResolutionConflict when Ultrawide meets a fixed Resolution (#428)', () => {
+  assert.equal(ultrawideResolutionConflict({ ultrawide: false, resolution: '3440x1440' }), false)
+  assert.equal(ultrawideResolutionConflict({ ultrawide: true, resolution: 'default' }), false)
+  assert.equal(ultrawideResolutionConflict({ ultrawide: true, resolution: '' }), false)
+  assert.equal(ultrawideResolutionConflict({ ultrawide: true, resolution: '3440x1440' }), true)
+  assert.equal(ultrawideResolutionConflict({ ultrawide: true, resolution: '2560x1440' }), true)
+})
+
+test('ultrawideFrameGenerationRisky when Ultrawide meets FG (#943)', () => {
+  assert.equal(ultrawideFrameGenerationRisky({ ultrawide: false, frameGeneration: '2x' }), false)
+  assert.equal(ultrawideFrameGenerationRisky({ ultrawide: true, frameGeneration: 'off' }), false)
+  assert.equal(ultrawideFrameGenerationRisky({ ultrawide: true, frameGeneration: 'default' }), false)
+  assert.equal(ultrawideFrameGenerationRisky({ ultrawide: true, frameGeneration: '0' }), false)
+  assert.equal(ultrawideFrameGenerationRisky({ ultrawide: true, frameGeneration: '2x' }), true)
+  assert.equal(ultrawideFrameGenerationRisky({ ultrawide: true, frameGeneration: '3x' }), true)
 })
 
 test('graphicsStackMatches and family drift', () => {

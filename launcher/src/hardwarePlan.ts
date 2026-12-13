@@ -98,6 +98,26 @@ export function midVramRayReconstructionRisky(params: {
   return String(params.rayReconstruction ?? '').trim().toLowerCase() === 'on'
 }
 
+/** Ultrawide + a fixed Resolution undersizes the back-buffer and asserts (#428). */
+export function ultrawideResolutionConflict(params: {
+  ultrawide: boolean
+  resolution: string
+}): boolean {
+  if (!params.ultrawide) return false
+  const res = String(params.resolution ?? '').trim().toLowerCase()
+  return res !== '' && res !== 'default'
+}
+
+/** Ultrawide + DLSS FG often presents no generated frames and burns VRAM (#943). */
+export function ultrawideFrameGenerationRisky(params: {
+  ultrawide: boolean
+  frameGeneration: string
+}): boolean {
+  if (!params.ultrawide) return false
+  const fg = String(params.frameGeneration ?? '').trim().toLowerCase()
+  return fg !== '' && fg !== 'off' && fg !== 'default' && fg !== '0'
+}
+
 function stackKindFromParams(params: { kind?: GpuKind; nvidia?: boolean }): GpuKind | undefined {
   if (params.kind != null) return params.kind
   if (params.nvidia != null) return params.nvidia ? 'nvidia' : 'amd'

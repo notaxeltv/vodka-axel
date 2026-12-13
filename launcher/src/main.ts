@@ -7,6 +7,8 @@ import {
   recommendedPresetFromVram,
   seriesXHighFgRisky,
   seriesXNativeRisky,
+  ultrawideFrameGenerationRisky,
+  ultrawideResolutionConflict,
 } from './hardwarePlan'
 import { needsMfgUnlocker, runtimePlan, vendor } from './runtimePlan'
 import { updateFrameMetrics } from './frameMetrics'
@@ -1944,6 +1946,49 @@ function midVramRrIsRisky(): boolean {
   })
 }
 
+function ultrawideResolutionIsRisky(): boolean {
+  return ultrawideResolutionConflict({
+    ultrawide: !!config.launch.ultrawide,
+    resolution: String(config.launch.resolution ?? ''),
+  })
+}
+
+function ultrawideFgIsRisky(): boolean {
+  return ultrawideFrameGenerationRisky({
+    ultrawide: !!config.launch.ultrawide,
+    frameGeneration: settingValue('frame_generation'),
+  })
+}
+
+function renderUltrawideRiskCallouts(): string {
+  let html = ''
+  if (ultrawideResolutionIsRisky()) {
+    html += `
+    <div class="callout" role="note">
+      <div class="callout-body">
+        <span class="callout-icon">${icons.info}</span>
+        <p class="callout-text">${tx('Ultrawide with a fixed Resolution undersizes the back-buffer and can assert (0x80000003). Set Resolution to Default.')}</p>
+      </div>
+      <div class="callout-actions">
+        <button type="button" class="btn sm primary" data-action="ultrawide-resolution-default">${tx('Set Resolution to Default')}</button>
+      </div>
+    </div>`
+  }
+  if (ultrawideFgIsRisky()) {
+    html += `
+    <div class="callout" role="note">
+      <div class="callout-body">
+        <span class="callout-icon">${icons.info}</span>
+        <p class="callout-text">${tx('Ultrawide + Frame Generation often presents no generated frames and burns VRAM on ~12 GB cards. Prefer Frame Generation Off.')}</p>
+      </div>
+      <div class="callout-actions">
+        <button type="button" class="btn sm primary" data-action="disable-frame-generation">${tx('Turn off Frame Generation')}</button>
+      </div>
+    </div>`
+  }
+  return html
+}
+
 function renderMidVramRiskCallouts(): string {
   let html = ''
   const kind = gpuKind()
@@ -1995,7 +2040,8 @@ function renderMidVramRiskCallouts(): string {
 }
 
 function renderUpscalingCallout(): string {
-  const nativeRisk = renderMidVramRiskCallouts()
+  const ultrawideRisk = renderUltrawideRiskCallouts()
+  const nativeRisk = `${ultrawideRisk}${renderMidVramRiskCallouts()}`
 
   const nvidia = isNvidiaGpu()
   const stack = dlssFgStackState()
@@ -2649,6 +2695,7 @@ function drawSettingsTabContent(): void {
 
   if (settingsTab === 'graphics') {
     replaceContent(host, `
+      ${renderUltrawideRiskCallouts()}
       <div class="flat-rows">${graphicsTabFields.map(renderFieldByKey).join('')}</div>
       <div class="adv-section">
         <h3 class="adv-section-title">${esc(t('Post-Processing & Screen Effects'))}</h3>
@@ -3793,6 +3840,13 @@ async function openRuntimeFolderDialog(pkgId: string): Promise<void> {
 
 function setLaunchOptionValue(key: keyof LaunchOptions, value: string | boolean | number | null): void {
   Object.assign(config.launch, { [key]: value })
+  if (
+    key === 'ultrawide' &&
+    value === true &&
+    String(config.launch.resolution ?? '').trim().toLowerCase() !== 'default'
+  ) {
+    config.launch.resolution = 'default'
+  }
   const field = launchFields.find(f => f.key === key)
   const label = key === 'resolution' ? t('Resolution') : t(field?.label ?? key)
   const choice = field?.choices?.find(([id]) => id === String(value))
@@ -3801,7 +3855,14 @@ function setLaunchOptionValue(key: keyof LaunchOptions, value: string | boolean 
     : value == null ? t('Default') : formatChoiceLabel(String(value))
   void saveConfig(`${label}: ${valStr}`).catch(() => undefined)
   refreshSettingsViewPreservingFocus()
-  if (key === 'console' || key === 'subrenderWorkers' || key === 'prepareMode' || key === 'lazyPipelines') {
+  if (
+    key === 'console' ||
+    key === 'subrenderWorkers' ||
+    key === 'prepareMode' ||
+    key === 'lazyPipelines' ||
+    key === 'ultrawide' ||
+    key === 'resolution'
+  ) {
     updateQuickGraphics()
     updateFactsBar()
   }
@@ -4364,6 +4425,19 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       pendingSettingWrites.ray_reconstruction = 'off'
       values.ray_reconstruction = 'off'
       await flushSettingWrites(t('Ray Reconstruction Off'))
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'ultrawide-resolution-default':
+      config.launch.resolution = 'default'
+      await saveConfig(t('Resolution: Default')).catch(() => undefined)
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'disable-frame-generation':
+      pendingSettingWrites.frame_generation = 'off'
+      values.frame_generation = 'off'
+      await flushSettingWrites(t('Frame Generation Off'))
       refreshSettingsViewPreservingFocus()
       updateQuickGraphics()
       break
