@@ -424,6 +424,13 @@ test('startup recovery renders localized notices and opens only the relevant des
   const xdxr = state.refineFailureNotice({ message: xdxrMessage, startupError: null })
   assert.equal(xdxr.actions[0].action, 'notice-open-runtimes')
   assert.equal(xdxr.actions[0].primary, true)
+  assert.ok(!xdxr.actions.some(a => a.action === 'setup-gpupref'))
+  state.setupChecks = [{ id: 'gpupref', fix: true, detail: 'This PC has more than one GPU.' }]
+  const xdxrGpupref = state.refineFailureNotice({ message: xdxrMessage, startupError: null })
+  assert.equal(xdxrGpupref.actions[0].action, 'notice-open-runtimes')
+  assert.equal(xdxrGpupref.actions[0].primary, true)
+  assert.ok(xdxrGpupref.actions.some(a => a.action === 'setup-gpupref'))
+  state.setupChecks = []
   state.settingValue = key => (key === 'frame_generation' ? '2x' : 'off')
   state.config.launch.useMfgUnlocker = true
   const cppGeneric = state.refineFailureNotice({
@@ -682,6 +689,21 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.ok(hangReported.actions.some(a => a.action === 'setup-hags'))
   state.setupChecks = []
   state.settingValue = () => 'off'
+  state.config.launch.console = 'series-s'
+  state.config.launch.asyncCompute = false
+  state.config.launch.rt = 'hardware'
+  state.gpuKind = () => 'amd'
+  const amdLarpRt = state.refineFailureNotice({ message: 'GPU failure (0x887A0006)', startupError: null })
+  assert.ok(amdLarpRt.actions.some(a => a.action === 'disable-larp-rt'))
+  assert.match(amdLarpRt.text, /LARP_RT=off/)
+  state.config.launch.rt = 'off'
+  const amdLarpRtOff = state.refineFailureNotice({ message: 'GPU failure (0x887A0006)', startupError: null })
+  assert.ok(!amdLarpRtOff.actions.some(a => a.action === 'disable-larp-rt'))
+  assert.ok(!/For diagnosis.*LARP_RT=off/i.test(amdLarpRtOff.text))
+  state.config.launch.rt = 'hardware'
+  state.gpuKind = () => 'nvidia'
+  const nvidiaNoLarpRt = state.refineFailureNotice({ message: 'GPU failure (0x887A0006)', startupError: null })
+  assert.ok(!nvidiaNoLarpRt.actions.some(a => a.action === 'disable-larp-rt'))
   state.config.launch.useMfgUnlocker = true
   state.config.launch.dlssInt8 = 'm-perf'
   state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
@@ -702,6 +724,20 @@ test('startup recovery renders localized notices and opens only the relevant des
   })
   assert.ok(accessViolationInt8Msg.actions.some(a => a.action === 'disable-dlss-int8'))
   assert.ok(accessViolationInt8Msg.actions.some(a => a.action === 'setup-pagefile'))
+  state.setupChecks = [
+    { id: 'pagefile', fix: true, detail: 'Pagefile is custom.' },
+    { id: 'overlays', status: 'warn', detail: 'Discord overlay is running.' },
+  ]
+  const accessViolationOverlays = state.refineFailureNotice({
+    message: 'Crash (0xC0000005 access violation): Try Frame Generation Off.',
+    startupError: null,
+  })
+  assert.ok(accessViolationOverlays.actions.some(a => a.action === 'setup-pagefile'))
+  assert.ok(accessViolationOverlays.actions.some(a => a.action === 'notice-open-setup'))
+  assert.ok(
+    accessViolationOverlays.actions.findIndex(a => a.action === 'setup-pagefile') <
+      accessViolationOverlays.actions.findIndex(a => a.action === 'notice-open-setup'),
+  )
   state.config.launch.useMfgUnlocker = false
   state.setupChecks = []
   const hangWatchdog = state.refineFailureNotice({

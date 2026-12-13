@@ -1183,6 +1183,7 @@ export default {
   "Set Resolution to 1440p": "Definir Resolução como 1440p",
   "Resolution: 2560×1440": "Resolução: 2560×1440",
   "On ~10–12 GB cards, turn on GPU crash details before chasing Out of VRAM or 0x887A0005–7 hangs — then share launcher.log.": "Em placas de ~10–12 GB, ative os detalhes de falhas da GPU antes de caçar Out of VRAM ou travamentos 0x887A0005–7 — depois compartilhe o launcher.log.",
+  "Set LARP_RT=off": "Definir LARP_RT=off",
   "Turn off Async Compute": "Desativar Async Compute",
   "On ~10–12 GB cards, turn off Async Compute if you hit GPU driver resets (0x887A0005–7).": "Em placas de ~10–12 GB, desative o Async Compute se houver reinícios do driver da GPU (0x887A0005–7).",
   "Frame Generation with VSync Off still benefits from Allow tearing for lower input delay.": "Com Frame Generation e VSync Off, Allow tearing ainda reduz a latência de entrada.",

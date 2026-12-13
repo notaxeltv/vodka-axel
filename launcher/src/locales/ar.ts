@@ -1183,6 +1183,7 @@ export default {
   "Set Resolution to 1440p": "تعيين الدقة إلى 1440p",
   "Resolution: 2560×1440": "الدقة: 2560×1440",
   "On ~10–12 GB cards, turn on GPU crash details before chasing Out of VRAM or 0x887A0005–7 hangs — then share launcher.log.": "على بطاقات ~10–12 غيغابايت، شغّل تفاصيل تعطل بطاقة الرسومات قبل ملاحقة نفاد ذاكرة الفيديو أو تعليقات 0x887A0005–7 — ثم شارك launcher.log.",
+  "Set LARP_RT=off": "تعيين LARP_RT=off",
   "Turn off Async Compute": "إيقاف Async Compute",
   "On ~10–12 GB cards, turn off Async Compute if you hit GPU driver resets (0x887A0005–7).": "على بطاقات ~10–12 غيغابايت، أوقف Async Compute إذا واجهت إعادة تعيين برنامج تشغيل الرسومات (0x887A0005–7).",
   "Frame Generation with VSync Off still benefits from Allow tearing for lower input delay.": "مع Frame Generation وإيقاف VSync، ما زال Allow tearing يقلّل زمن استجابة الإدخال.",

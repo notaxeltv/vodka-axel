@@ -726,10 +726,14 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     /D3D12 XDXR Error/i.test(raw) ||
     (/0xE06D7363/i.test(raw) && /Agility SDK|D3D12 \/ Agility/i.test(raw))
   ) {
-    return {
-      text: raw,
-      actions: [{ label: 'Open Runtimes', action: 'notice-open-runtimes', primary: true }, logs],
+    const xdxrActions: NoticeAction[] = [
+      { label: 'Open Runtimes', action: 'notice-open-runtimes', primary: true },
+    ]
+    if (setupChecks.some(c => c.id === 'gpupref' && c.fix)) {
+      xdxrActions.push({ label: t('Use High performance GPU'), action: 'setup-gpupref' })
     }
+    xdxrActions.push(logs)
+    return { text: raw, actions: xdxrActions }
   }
   if (/0xE06D7363/i.test(raw)) {
     const cppOom = /8007000e|bad_alloc|out of memory|pagefile/i.test(raw)
@@ -865,6 +869,13 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     }
     if (setupChecks.some(c => c.id === 'pagefile' && c.fix)) {
       avActions.push({ label: 'Set Pagefile to System Managed', action: 'setup-pagefile' })
+    }
+    if (
+      setupChecks.some(
+        c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
+      )
+    ) {
+      avActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
     }
     avActions.push(logs)
     return { text: raw, actions: avActions }
@@ -1023,7 +1034,7 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (config.launch.console === 'series-x') {
       tips.push(t('try Series S profile to cut VRAM usage'))
     }
-    if (gpuKind() === 'amd' && gpuCode === '887a0006') {
+    if (gpuKind() === 'amd' && gpuCode?.toLowerCase() === '887a0006' && config.launch.rt !== 'off') {
       tips.push(t('For diagnosis, set the LARP_RT=off Windows environment variable before launch to test without hardware ray tracing.'))
     }
     if (warnings.length > 0) {
@@ -1062,6 +1073,9 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     }
     if (config.launch.asyncCompute) {
       vramActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
+    }
+    if (gpuKind() === 'amd' && gpuCode?.toLowerCase() === '887a0006' && config.launch.rt !== 'off') {
+      vramActions.push({ label: t('Set LARP_RT=off'), action: 'disable-larp-rt' })
     }
     pushHangSetupActions(vramActions)
     vramActions.push({ label: t('Open Logs Folder'), action: 'open-logs' })
@@ -5937,6 +5951,11 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'disable-async-compute':
       await setLaunchOptionValue('asyncCompute', false)
       updateQuickGraphics()
+      break
+    case 'disable-larp-rt':
+      config.launch.rt = 'off'
+      await saveConfig('LARP_RT=off')
+      setNotice('Hardware ray tracing disabled (LARP_RT=off) until you restart the launcher. Try Play again.')
       break
     case 'enable-allow-tearing':
       config.launch.allowTearing = true

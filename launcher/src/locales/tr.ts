@@ -1183,6 +1183,7 @@ export default {
   "Set Resolution to 1440p": "Çözünürlüğü 1440p yap",
   "Resolution: 2560×1440": "Çözünürlük: 2560×1440",
   "On ~10–12 GB cards, turn on GPU crash details before chasing Out of VRAM or 0x887A0005–7 hangs — then share launcher.log.": "~10–12 GB kartlarda Out of VRAM veya 0x887A0005–7 donmalarını izlemeden önce GPU çökme ayrıntılarını açın — sonra launcher.log paylaşın.",
+  "Set LARP_RT=off": "LARP_RT=off ayarla",
   "Turn off Async Compute": "Async Compute’i kapat",
   "On ~10–12 GB cards, turn off Async Compute if you hit GPU driver resets (0x887A0005–7).": "~10–12 GB kartlarda GPU sürücü sıfırlamaları (0x887A0005–7) olursa Async Compute’i kapatın.",
   "Frame Generation with VSync Off still benefits from Allow tearing for lower input delay.": "Frame Generation açık ve VSync kapalıyken Allow tearing giriş gecikmesini daha da düşürür.",
