@@ -1411,5 +1411,6 @@ export default {
   "Upscaler Balanced": "Upscaler Balanced",
   "Texture Detail −2": "텍스처 세부 묘사 −2",
   "Under 7 GB VRAM, Texture Detail −2 levels avoids black/blurry textures and Out of VRAM crashes.": "VRAM 7 GB 미만에서는 텍스처 세부 묘사 −2가 검거나 흐린 텍스처와 Out of VRAM 크래시를 줄입니다.",
+  "On ~10–12 GB cards, built-in MFG-Unlocker with DLSS Frame Generation adds VRAM pressure. Prefer MFG Off.": "~10–12 GB 카드에서 내장 MFG-Unlocker와 DLSS 프레임 생성은 VRAM 부담을 키웁니다. MFG Off를 권장합니다.",
   "Play again": "다시 플레이",
 } satisfies Record<string, string>

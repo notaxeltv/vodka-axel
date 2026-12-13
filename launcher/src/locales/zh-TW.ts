@@ -1439,5 +1439,6 @@ export default {
   "Upscaler Balanced": "超解析度 Balanced",
   "Texture Detail −2": "材質細節 −2",
   "Under 7 GB VRAM, Texture Detail −2 levels avoids black/blurry textures and Out of VRAM crashes.": "顯示記憶體不足 7 GB 時，材質細節 −2 可避免材質變黑/模糊以及記憶體不足當機。",
+  "On ~10–12 GB cards, built-in MFG-Unlocker with DLSS Frame Generation adds VRAM pressure. Prefer MFG Off.": "在約 10–12 GB 顯示記憶體的顯示卡上，內建 MFG-Unlocker 搭配 DLSS 影格生成會增加記憶體壓力。建議關閉 MFG。",
   "Play again": "再次遊玩",
 } satisfies Record<string, string>

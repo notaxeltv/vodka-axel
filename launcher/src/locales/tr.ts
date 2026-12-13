@@ -1198,5 +1198,6 @@ export default {
   "Upscaler Balanced": "Upscaler Balanced",
   "Texture Detail −2": "Doku ayrıntısı −2",
   "Under 7 GB VRAM, Texture Detail −2 levels avoids black/blurry textures and Out of VRAM crashes.": "7 GB altı VRAM’de doku ayrıntısı −2, siyah/bulanık dokuları ve Out of VRAM çökmelerini önler.",
+  "On ~10–12 GB cards, built-in MFG-Unlocker with DLSS Frame Generation adds VRAM pressure. Prefer MFG Off.": "~10–12 GB kartlarda, yerleşik MFG-Unlocker + DLSS Frame Generation VRAM baskısını artırır. MFG Kapalı tercih edin.",
   "Play again": "Tekrar oyna",
 } satisfies Record<string, string>

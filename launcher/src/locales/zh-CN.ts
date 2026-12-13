@@ -1397,5 +1397,6 @@ export default {
   "Upscaler Balanced": "超分辨率 Balanced",
   "Texture Detail −2": "纹理细节 −2",
   "Under 7 GB VRAM, Texture Detail −2 levels avoids black/blurry textures and Out of VRAM crashes.": "显存不足 7 GB 时，纹理细节 −2 可避免纹理发黑/模糊以及显存不足崩溃。",
+  "On ~10–12 GB cards, built-in MFG-Unlocker with DLSS Frame Generation adds VRAM pressure. Prefer MFG Off.": "在约 10–12 GB 显存的显卡上，内置 MFG-Unlocker 配合 DLSS 帧生成会增加显存压力。建议关闭 MFG。",
   "Play again": "再次游玩",
 } satisfies Record<string, string>

@@ -632,19 +632,75 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
   }
   if (/Known engine fault at the title screen/i.test(raw)) {
     const titleActions: NoticeAction[] = []
+    if (config.launch.console === 'series-x') {
+      titleActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
+    }
+    if (typeof midVramSeriesX4kIsRisky === 'function' && midVramSeriesX4kIsRisky()) {
+      titleActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
+    }
+    if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
+      titleActions.push({
+        label: t('Switch to FG 2×'),
+        action: 'apply-best-preset',
+        primary: titleActions.length === 0,
+      })
+    } else if (typeof seriesXNativeIsRisky === 'function' && seriesXNativeIsRisky()) {
+      titleActions.push({
+        label: t(typeof nativeQualityCta === 'function' ? nativeQualityCta() : 'Switch to DLSS Quality'),
+        action: 'apply-best-preset',
+        primary: titleActions.length === 0,
+      })
+    } else if (typeof familyDriftIsActive === 'function' && familyDriftIsActive()) {
+      titleActions.push({
+        label: t(typeof familyDriftCta === 'function' ? familyDriftCta() : 'Apply RTX preset'),
+        action: 'apply-best-preset',
+        primary: titleActions.length === 0,
+      })
+    }
     const titleFg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
     if (titleFg !== 'off' && titleFg !== 'default' && titleFg !== '0') {
       titleActions.push({
         label: t('Turn off Frame Generation'),
         action: 'disable-frame-generation',
-        primary: true,
+        primary: titleActions.length === 0,
       })
+    }
+    if (config.launch.useMfgUnlocker) {
+      titleActions.push({ label: t('Turn off built-in MFG-Unlocker'), action: 'disable-mfg-unlocker' })
+    }
+    if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
+      titleActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
+    }
+    if (typeof midVramInt8FgIsRisky === 'function' && midVramInt8FgIsRisky()) {
+      titleActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
+    }
+    const titleRr = String(settingValue('ray_reconstruction') ?? '').toLowerCase()
+    if (titleRr === 'on') {
+      titleActions.push({ label: t('Turn off Ray Reconstruction'), action: 'disable-ray-reconstruction' })
+    }
+    if (config.launch.asyncCompute) {
+      titleActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
     }
     titleActions.push({
       label: t('Play again'),
       action: 'play-anyway',
       primary: titleActions.length === 0,
     })
+    if (!config.launch.gpuCrashDiagnostics) {
+      titleActions.push({
+        label: t('Turn on GPU crash details'),
+        action: 'enable-gpu-crash-diagnostics',
+      })
+    }
+    if (setupChecks.some(c => c.id === 'nvprofile' && c.fix)) {
+      titleActions.push({ label: t('Apply NVIDIA profile'), action: 'setup-nvprofile' })
+    }
+    if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
+      titleActions.push({ label: t('Turn on HAGS'), action: 'setup-hags' })
+    }
+    if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+      titleActions.push({ label: t('Get the latest driver'), action: 'setup-driver' })
+    }
     if (
       setupChecks.some(
         c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
@@ -702,6 +758,14 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     const hangRr = String(settingValue('ray_reconstruction') ?? '').toLowerCase()
     if (hangRr === 'on') {
       hangActions.push({ label: t('Turn off Ray Reconstruction'), action: 'disable-ray-reconstruction' })
+    }
+    const hangMode = String(settingValue('upscaler_mode') ?? '').toLowerCase()
+    if (hangMode === 'native' || hangMode === 'ultra quality' || hangMode === 'quality') {
+      hangActions.push({ label: t('Set Upscaler to Balanced'), action: 'set-upscaler-balanced' })
+    }
+    const hangTex = String(settingValue('texture_detail') ?? 'default').toLowerCase()
+    if (hangTex === 'default' || hangTex === 'full' || hangTex === '0') {
+      hangActions.push({ label: t('Set Texture Detail −2'), action: 'set-texture-2-levels-down' })
     }
     if (config.launch.asyncCompute) {
       hangActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
@@ -888,6 +952,11 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     ) {
       nvidiaFgActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
     }
+    nvidiaFgActions.push({
+      label: t('Play again'),
+      action: 'play-anyway',
+      primary: nvidiaFgActions.length === 0,
+    })
     nvidiaFgActions.push(logs)
     return { text: raw, actions: nvidiaFgActions }
   }
@@ -961,6 +1030,11 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     ) {
       heapActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
     }
+    heapActions.push({
+      label: t('Play again'),
+      action: 'play-anyway',
+      primary: heapActions.length === 0,
+    })
     heapActions.push(logs)
     return { text: raw, actions: heapActions }
   }
@@ -1069,6 +1143,14 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       const cppResetRr = String(settingValue('ray_reconstruction') ?? '').toLowerCase()
       if (cppResetRr === 'on') {
         cppResetActions.push({ label: t('Turn off Ray Reconstruction'), action: 'disable-ray-reconstruction' })
+      }
+      const cppResetMode = String(settingValue('upscaler_mode') ?? '').toLowerCase()
+      if (cppResetMode === 'native' || cppResetMode === 'ultra quality' || cppResetMode === 'quality') {
+        cppResetActions.push({ label: t('Set Upscaler to Balanced'), action: 'set-upscaler-balanced' })
+      }
+      const cppResetTex = String(settingValue('texture_detail') ?? 'default').toLowerCase()
+      if (cppResetTex === 'default' || cppResetTex === 'full' || cppResetTex === '0') {
+        cppResetActions.push({ label: t('Set Texture Detail −2'), action: 'set-texture-2-levels-down' })
       }
       if (config.launch.asyncCompute) {
         cppResetActions.push({
@@ -1326,6 +1408,11 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     ) {
       avActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
     }
+    avActions.push({
+      label: t('Play again'),
+      action: 'play-anyway',
+      primary: avActions.length === 0,
+    })
     avActions.push(logs)
     return { text: raw, actions: avActions }
   }
@@ -1413,6 +1500,11 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     ) {
       crashActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
     }
+    crashActions.push({
+      label: t('Play again'),
+      action: 'play-anyway',
+      primary: crashActions.length === 0,
+    })
     crashActions.push(logs)
     return { text: raw, actions: crashActions }
   }
@@ -1605,6 +1697,9 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
         action: 'disable-frame-generation',
         primary: vramActions.length === 0,
       })
+    }
+    if (config.launch.useMfgUnlocker) {
+      vramActions.push({ label: t('Turn off built-in MFG-Unlocker'), action: 'disable-mfg-unlocker' })
     }
     if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
       vramActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
@@ -2340,6 +2435,23 @@ function renderMfgBannerOnPlay(): string {
 
   if (stack.streamlineReady && stack.mfgReady) {
     const enabled = config.launch.useMfgUnlocker
+    if (enabled && usingDlssFg && isMidVramDesktop(vramGiB())) {
+      return `
+      <div class="mfg-inline-bar is-missing">
+        <div class="mfg-inline-info">
+          <span class="dot warn"></span>
+          <span>
+            <strong>MFG-Unlocker v1.7.3</strong>
+            <span class="mfg-inline-sub">${tx(
+              'On ~10–12 GB cards, built-in MFG-Unlocker with DLSS Frame Generation adds VRAM pressure. Prefer MFG Off.',
+            )}</span>
+          </span>
+        </div>
+        <div class="mfg-inline-actions">
+          <button type="button" class="btn sm primary" data-action="disable-mfg-unlocker">${tx('Turn off built-in MFG-Unlocker')}</button>
+        </div>
+      </div>`
+    }
     return `
       <div class="mfg-inline-bar">
         <div class="mfg-inline-info">

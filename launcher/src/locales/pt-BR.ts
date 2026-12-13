@@ -1198,5 +1198,6 @@ export default {
   "Upscaler Balanced": "Upscaler Balanced",
   "Texture Detail −2": "Detalhes das texturas −2",
   "Under 7 GB VRAM, Texture Detail −2 levels avoids black/blurry textures and Out of VRAM crashes.": "Com menos de 7 GB de VRAM, detalhes das texturas −2 evita texturas pretas/borradas e crashes Out of VRAM.",
+  "On ~10–12 GB cards, built-in MFG-Unlocker with DLSS Frame Generation adds VRAM pressure. Prefer MFG Off.": "Em placas de ~10–12 GB, o MFG-Unlocker integrado com DLSS Frame Generation aumenta a pressão de VRAM. Prefira MFG Off.",
   "Play again": "Jogar de novo",
 } satisfies Record<string, string>
