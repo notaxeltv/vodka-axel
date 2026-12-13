@@ -1383,6 +1383,7 @@ export default {
   "Resolution: 2560×1440": "分辨率：2560×1440",
   "On ~10–12 GB cards, turn on GPU crash details before chasing Out of VRAM or 0x887A0005–7 hangs — then share launcher.log.": "在约 10–12 GB 显卡上，排查显存不足或 0x887A0005–7 卡死前先开启 GPU 崩溃详情，然后分享 launcher.log。",
   "Turn off Async Compute": "关闭 Async Compute",
+  "On ~10–12 GB cards, turn off Async Compute if you hit GPU driver resets (0x887A0005–7).": "在约 10–12 GB 显卡上，若遇到 GPU 驱动重置（0x887A0005–7），请关闭 Async Compute。",
   "Frame Generation with VSync Off still benefits from Allow tearing for lower input delay.": "在开启帧生成且关闭垂直同步时，允许画面撕裂仍可进一步降低输入延迟。",
   "Turn on Allow tearing": "开启允许画面撕裂",
   "Allow tearing On": "已开启允许画面撕裂",

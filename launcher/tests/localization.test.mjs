@@ -442,6 +442,39 @@ test('startup recovery renders localized notices and opens only the relevant des
   })
   assert.equal(cppPlayAgain.actions[0].action, 'play-anyway')
   assert.equal(cppPlayAgain.actions[0].primary, true)
+  state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
+  const cppOom = state.refineFailureNotice({
+    message:
+      'Play stopped on an error the game or a graphics component did not handle (0xE06D7363): the game said "bad_alloc". Windows ran out of memory: set your pagefile to System Managed.',
+    startupError: null,
+  })
+  assert.equal(cppOom.actions[0].action, 'setup-pagefile')
+  assert.equal(cppOom.actions[0].primary, true)
+  state.setupChecks = []
+  const cppOomNoFix = state.refineFailureNotice({
+    message: 'Unhandled C++ exception (0xE06D7363) out of memory / pagefile exhausted.',
+    startupError: null,
+  })
+  assert.equal(cppOomNoFix.actions[0].action, 'notice-open-setup')
+  assert.equal(cppOomNoFix.actions[0].primary, true)
+  state.config.launch.console = 'series-x'
+  state.config.launch.asyncCompute = true
+  state.settingValue = key => (key === 'frame_generation' ? '2x' : 'off')
+  state.setupChecks = [{ id: 'nvprofile', fix: true, title: 'NVIDIA profile' }]
+  const cppGpuReset = state.refineFailureNotice({
+    message:
+      'Play stopped on an error the game or a graphics component did not handle (0xE06D7363). The GPU driver reset (0x887A0005): update your graphics driver.',
+    startupError: null,
+  })
+  assert.equal(cppGpuReset.actions[0].action, 'switch-series-s')
+  assert.equal(cppGpuReset.actions[0].primary, true)
+  assert.ok(cppGpuReset.actions.some(a => a.action === 'disable-frame-generation'))
+  assert.ok(cppGpuReset.actions.some(a => a.action === 'disable-async-compute'))
+  assert.ok(cppGpuReset.actions.some(a => a.action === 'setup-nvprofile'))
+  assert.ok(cppGpuReset.actions.some(a => a.action === 'play-anyway'))
+  state.settingValue = () => 'off'
+  state.config.launch.asyncCompute = false
+  state.setupChecks = []
   const avMessage =
     'Play hit LoadLibraryExW os error 998 (0x00000001). Clear cache\\images, close overlays/antivirus, and try Play again.'
   const av = state.refineFailureNotice({ message: avMessage, startupError: null })
@@ -575,6 +608,19 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.ok(gpuHangMitigations.actions.some(a => a.action === 'disable-ray-reconstruction'))
   assert.ok(gpuHangMitigations.actions.some(a => a.action === 'set-upscaler-balanced'))
   assert.ok(gpuHangMitigations.actions.some(a => a.action === 'set-texture-2-levels-down'))
+  state.setupChecks = [
+    { id: 'nvprofile', fix: true, title: 'NVIDIA profile' },
+    { id: 'driver', fix: true, title: 'Driver' },
+  ]
+  const hangNv = state.refineFailureNotice({ message: 'GPU failure (0x887A0005)', startupError: null })
+  assert.ok(hangNv.actions.some(a => a.action === 'setup-nvprofile'))
+  assert.ok(hangNv.actions.some(a => a.action === 'setup-driver'))
+  const hangReported = state.refineFailureNotice({
+    message: 'Play stopped after a reported GPU failure (exit 0xC0000409). Check launcher.log for the device error.',
+    startupError: null,
+  })
+  assert.ok(hangReported.actions.some(a => a.action === 'setup-nvprofile'))
+  state.setupChecks = []
   state.settingValue = () => 'off'
   state.config.launch.useMfgUnlocker = true
   const accessViolation = state.refineFailureNotice({
@@ -634,6 +680,27 @@ test('startup recovery renders localized notices and opens only the relevant des
     startupError: null,
   })
   assert.equal(seriesSAssertCodes.actions[0].action, 'set-upscaler-quality')
+  const displayAssert = state.refineFailureNotice({
+    message: 'Game assertion at +0x19f4f58 (0x80000003). Check display / graphics settings.',
+    startupError: null,
+  })
+  assert.equal(displayAssert.actions[0].action, 'notice-open-graphics')
+  assert.equal(displayAssert.actions[0].primary, true)
+  state.config.paths.gameDir = 'F:/Game'
+  const genericAssert = state.refineFailureNotice({
+    message:
+      'Game Assertion / Breakpoint (0x80000003): Check data\\7952987A\\crashes.log for the +0x offset, or verify your game files.',
+    startupError: null,
+  })
+  assert.equal(genericAssert.actions[0].action, 'notice-open-game')
+  assert.equal(genericAssert.actions[0].primary, true)
+  state.config.paths.gameDir = ''
+  const genericAssertPick = state.refineFailureNotice({
+    message: 'Game Assertion / Breakpoint (0x80000003): unknown offset.',
+    startupError: null,
+  })
+  assert.equal(genericAssertPick.actions[0].action, 'notice-pick-game')
+  state.config.paths.gameDir = 'F:/Game'
   state.setupChecks = [{ id: 'gpupref', fix: true, detail: 'This PC has more than one GPU.' }]
   const bare409 = state.refineFailureNotice({ message: 'internal VODKA error: 0xc0000409', startupError: null })
   assert.equal(bare409.actions[0].action, 'setup-gpupref')

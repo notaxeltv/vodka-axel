@@ -1184,6 +1184,7 @@ export default {
   "Resolution: 2560×1440": "Risoluzione: 2560×1440",
   "On ~10–12 GB cards, turn on GPU crash details before chasing Out of VRAM or 0x887A0005–7 hangs — then share launcher.log.": "Su schede da ~10–12 GB, attiva i dettagli degli arresti GPU prima di inseguire Out of VRAM o blocchi 0x887A0005–7 — poi condividi launcher.log.",
   "Turn off Async Compute": "Disattiva Async Compute",
+  "On ~10–12 GB cards, turn off Async Compute if you hit GPU driver resets (0x887A0005–7).": "Su schede da ~10–12 GB, disattiva Async Compute se incontri reset del driver GPU (0x887A0005–7).",
   "Frame Generation with VSync Off still benefits from Allow tearing for lower input delay.": "Con Frame Generation e VSync Off, Allow tearing riduce ancora la latenza di input.",
   "Turn on Allow tearing": "Attiva Allow tearing",
   "Allow tearing On": "Allow tearing attivo",

@@ -654,6 +654,29 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       ],
     }
   }
+  if (/0x19f4f58/i.test(raw) && /0x80000003/i.test(raw)) {
+    return {
+      text: raw,
+      actions: [
+        { label: t('Open Graphics Settings'), action: 'notice-open-graphics', primary: true },
+        logs,
+      ],
+    }
+  }
+  if (/Game Assertion(?: \/ Breakpoint)? \(0x80000003\)/i.test(raw)) {
+    const pick = !String(config.paths?.gameDir ?? '').trim()
+    return {
+      text: raw,
+      actions: [
+        {
+          label: t(pick ? 'Choose Folder' : 'Open Game & Paths'),
+          action: pick ? 'notice-pick-game' : 'notice-open-game',
+          primary: true,
+        },
+        logs,
+      ],
+    }
+  }
   if (/Crash \(0xC0000005 in NVIDIA \/ Frame Gen driver\)/i.test(raw)) {
     const nvidiaFgActions: NoticeAction[] = []
     if (config.launch.useMfgUnlocker) {
@@ -703,6 +726,63 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     }
   }
   if (/0xE06D7363/i.test(raw)) {
+    const cppOom = /8007000e|bad_alloc|out of memory|pagefile/i.test(raw)
+    const cppGpuReset = /887a000[567]|gpu driver reset|device removed/i.test(raw)
+    if (cppOom) {
+      const pf = setupChecks.find(c => c.id === 'pagefile')
+      if (pf?.fix) {
+        return {
+          text: raw,
+          actions: [
+            { label: 'Set Pagefile to System Managed', action: 'setup-pagefile', primary: true },
+            { label: t('Open PC Setup'), action: 'notice-open-setup' },
+            logs,
+          ],
+        }
+      }
+      return {
+        text: raw,
+        actions: [
+          { label: t('Open PC Setup'), action: 'notice-open-setup', primary: true },
+          logs,
+        ],
+      }
+    }
+    if (cppGpuReset) {
+      const cppResetActions: NoticeAction[] = []
+      if (config.launch.console === 'series-x') {
+        cppResetActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
+      }
+      const fg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
+      if (fg !== 'off' && fg !== 'default' && fg !== '0') {
+        cppResetActions.push({
+          label: t('Turn off Frame Generation'),
+          action: 'disable-frame-generation',
+          primary: cppResetActions.length === 0,
+        })
+      }
+      if (config.launch.asyncCompute) {
+        cppResetActions.push({
+          label: t('Turn off Async Compute'),
+          action: 'disable-async-compute',
+          primary: cppResetActions.length === 0,
+        })
+      }
+      if (setupChecks.some(c => c.id === 'nvprofile' && c.fix)) {
+        cppResetActions.push({
+          label: t('Apply NVIDIA profile'),
+          action: 'setup-nvprofile',
+          primary: cppResetActions.length === 0,
+        })
+      }
+      cppResetActions.push({
+        label: t('Play again'),
+        action: 'play-anyway',
+        primary: cppResetActions.length === 0,
+      })
+      cppResetActions.push(logs)
+      return { text: raw, actions: cppResetActions }
+    }
     const cppActions: NoticeAction[] = []
     const fg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
     const fgOn = fg !== 'off' && fg !== 'default' && fg !== '0'
@@ -777,11 +857,17 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
   // In particular, 0xC0000409 alone says nothing about VRAM (#216).
   const isLlvmOom = /LLVM ran out of memory/i.test(raw)
   const isPagefileOom = /^Windows ran out of virtual memory \/ pagefile/i.test(raw)
-  const gpuCode = /^GPU (?:failure|Driver Reset \/ Device Removed) \(0x(887a000[567])\)/i.exec(raw)?.[1]
+  const gpuCode =
+    /(?:GPU (?:failure|Driver Reset \/ Device Removed)|stopped after a reported GPU failure|Driver Reset).*?(?:0x|exit 0x)?(887a000[567])/i.exec(
+      raw,
+    )?.[1] ??
+    (/stopped after a reported GPU failure|Driver Reset \/ Device Removed/i.test(raw)
+      ? /0x(887a000[567])/i.exec(raw)?.[1] ?? '887a0006'
+      : undefined)
   const isVramOom = /^Out of VRAM\b/i.test(raw)
   // Keep bare 0xC0000409 as logs-only (#216). LLVM OOM and pagefile commit
   // failures still get pagefile CTAs below even when the exit code is 0xC0000409.
-  if (/internal VODKA error|0xc0000409/i.test(raw) && !isVramOom && !isLlvmOom && !isPagefileOom) {
+  if (/internal VODKA error|0xc0000409/i.test(raw) && !isVramOom && !isLlvmOom && !isPagefileOom && !gpuCode) {
     const gpupref = setupChecks.find(c => c.id === 'gpupref')
     if (gpupref?.fix) {
       return {
@@ -865,12 +951,23 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
 
   if (gpuCode || isVramOom) {
     const prefix = gpuCode ? t('GPU failure (0x{0})', gpuCode.toUpperCase()) : t('Out of video memory')
+    const pushHangSetupActions = (target: NoticeAction[]) => {
+      if (setupChecks.some(c => c.id === 'nvprofile' && c.fix)) {
+        target.push({ label: t('Apply NVIDIA profile'), action: 'setup-nvprofile' })
+      }
+      if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+        target.push({ label: t('Get the latest driver'), action: 'setup-driver' })
+      }
+    }
 
     if (missingFixes.length > 0) {
       const names = missingFixes.map(c => t(c.title)).join(', ')
+      const hangFixActions = [...actions]
+      pushHangSetupActions(hangFixActions)
+      hangFixActions.push({ label: t('Open Logs Folder'), action: 'open-logs' })
       return {
         text: t('{0}. Review these items in PC Setup and try again: {1}.', prefix, names),
-        actions: [...actions, { label: t('Open Logs Folder'), action: 'open-logs' }],
+        actions: hangFixActions,
       }
     }
 
@@ -929,6 +1026,7 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (config.launch.asyncCompute) {
       vramActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
     }
+    pushHangSetupActions(vramActions)
     vramActions.push({ label: t('Open Logs Folder'), action: 'open-logs' })
     return {
       text: t('{0}. {1} If this continues, share your logs.', prefix, nextStep),
@@ -2195,6 +2293,25 @@ function renderGpuCrashDiagnosticsBannerOnPlay(): string {
     </div>`
 }
 
+function renderAsyncComputeBannerOnPlay(): string {
+  if (!isMidVramDesktop(vramGiB()) || !config.launch.asyncCompute) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Async Compute Queue')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'On ~10–12 GB cards, turn off Async Compute if you hit GPU driver resets (0x887A0005–7).',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="disable-async-compute">${tx('Turn off Async Compute')}</button>
+      </div>
+    </div>`
+}
+
 function lowVramTextureIsHigh(): boolean {
   const vram = vramGiB()
   if (!(vram > 0 && vram < 7)) return false
@@ -2738,6 +2855,7 @@ function renderQuickGraphicsInner(): string {
     ${renderSubrenderBannerOnPlay()}
     ${renderMidVram4kBannerOnPlay()}
     ${renderGpuCrashDiagnosticsBannerOnPlay()}
+    ${renderAsyncComputeBannerOnPlay()}
     ${renderLowVramTextureBannerOnPlay()}
     ${renderInt8FgBannerOnPlay()}
     ${renderRayReconstructionBannerOnPlay()}
