@@ -1630,6 +1630,49 @@ function renderForeignShadersBannerOnPlay(): string {
     </div>`
 }
 
+function renderGamefilesBannerOnPlay(): string {
+  const check = setupChecks.find(c => c.id === 'gamefiles')
+  if (!check || (check.status !== 'bad' && check.status !== 'warn')) return ''
+  const sub = check.detail
+    ? backendText(check.detail)
+    : tx('The game folder is missing required files. Point Settings → Game & Paths at a complete dump.')
+  const pick = !config.paths.gameDir
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx(check.title || 'Game files')}</strong>
+          <span class="mfg-inline-sub">${esc(sub)}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="${pick ? 'notice-pick-game' : 'notice-open-game'}">${tx(pick ? 'Choose Folder' : 'Open Game & Paths')}</button>
+      </div>
+    </div>`
+}
+
+function renderMemoryBannerOnPlay(): string {
+  const check = setupChecks.find(c => c.id === 'memory')
+  if (!check || (check.status !== 'warn' && check.status !== 'bad')) return ''
+  const sub = check.detail
+    ? backendText(check.detail)
+    : tx('Keep at least 20 GB free on the shader cache drive and leave the pagefile System Managed.')
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx(check.title || 'Memory and disk')}</strong>
+          <span class="mfg-inline-sub">${esc(sub)}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="notice-open-setup">${tx('Open PC Setup')}</button>
+      </div>
+    </div>`
+}
+
 function renderPagefileBannerOnPlay(): string {
   const pagefile = setupChecks.find(c => c.id === 'pagefile')
   if (pagefile?.fix && (pagefile.status === 'bad' || pagefile.status === 'warn')) {
@@ -1852,7 +1895,9 @@ function renderQuickGraphicsInner(): string {
     </div>
     ${renderXessBannerOnPlay()}
     ${renderForeignShadersBannerOnPlay()}
+    ${renderGamefilesBannerOnPlay()}
     ${renderPagefileBannerOnPlay()}
+    ${renderMemoryBannerOnPlay()}
     ${renderHagsBannerOnPlay()}
     ${renderNvidiaDriverBannerOnPlay()}
     ${renderNvprofileBannerOnPlay()}
@@ -4696,6 +4741,13 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       if (tab === 'Settings') drawSettingsTabContent()
       else selectTab('Settings')
       el('category-graphics')?.focus()
+      break
+    case 'notice-open-game':
+      capturingBind = null
+      settingsTab = 'game'
+      if (tab === 'Settings') drawSettingsTabContent()
+      else selectTab('Settings')
+      focusPath('gameDir')
       break
     case 'hero-play':
     case 'topbar-launch':
