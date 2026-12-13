@@ -2284,6 +2284,31 @@ function renderReflexBannerOnPlay(): string {
     </div>`
 }
 
+function fgWithVsyncIsRisky(): boolean {
+  const fg = settingValue('frame_generation')
+  if (fg === 'default' || fg === 'off') return false
+  return Boolean(config.launch.vsync)
+}
+
+function renderVsyncFgBannerOnPlay(): string {
+  if (!fgWithVsyncIsRisky()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('VSync')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'Frame Generation with VSync on adds latency. Prefer VSync Off (Allow tearing stays available for lower delay).',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="disable-vsync">${tx('Turn off VSync')}</button>
+      </div>
+    </div>`
+}
+
 function renderHdrBannerOnPlay(): string {
   if (settingValue('hdr') !== 'on') return ''
   return `
@@ -2531,6 +2556,7 @@ function renderQuickGraphicsInner(): string {
     ${renderFg34BannerOnPlay()}
     ${renderFamilyDriftBannerOnPlay()}
     ${renderReflexBannerOnPlay()}
+    ${renderVsyncFgBannerOnPlay()}
     ${renderHdrBannerOnPlay()}
     ${renderNativeModsBannerOnPlay()}
     ${renderDualSenseBannerOnPlay()}
@@ -2774,6 +2800,9 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
   }
   if (field.key === 'gpuCrashDiagnostics' && val !== true) {
     extraAction = `<button type="button" class="btn sm" data-action="enable-gpu-crash-diagnostics"><span>${tx('Turn on GPU crash details')}</span></button>`
+  }
+  if (field.key === 'vsync' && fgWithVsyncIsRisky()) {
+    extraAction = `<button type="button" class="btn sm" data-action="disable-vsync"><span>${tx('Turn off VSync')}</span></button>`
   }
   if (field.key === 'subrenderWorkers' && highCoreSubrenderIsLow()) {
     extraAction = `<button type="button" class="btn sm" data-action="set-subrender-8"><span>${tx('Set Rendering threads to 8')}</span></button>`
@@ -5510,6 +5539,13 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       pendingSettingWrites.reflex = 'on'
       values.reflex = 'on'
       await flushSettingWrites(t('NVIDIA Reflex On'))
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'disable-vsync':
+      config.launch.vsync = false
+      if (!config.launch.allowTearing) config.launch.allowTearing = true
+      await saveConfig(t('VSync Off')).catch(() => undefined)
       refreshSettingsViewPreservingFocus()
       updateQuickGraphics()
       break
