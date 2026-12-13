@@ -562,13 +562,18 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     }
   }
   if (/AMD shader compiler crashed/i.test(raw) || /Crash \(0xC0000005 in AMD shader compiler\)/i.test(raw)) {
-    return {
-      text: raw,
-      actions: [
-        { label: 'Open Logs Folder', action: 'open-logs', primary: true },
-        { label: t('Open PC Setup'), action: 'notice-open-setup' },
-      ],
+    const amdActions: NoticeAction[] = []
+    if (config.launch.console === 'series-x') {
+      amdActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
     }
+    amdActions.push({
+      label: t('Get the latest AMD driver'),
+      action: 'open-amd-driver',
+      primary: amdActions.length === 0,
+    })
+    amdActions.push(logs)
+    amdActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+    return { text: raw, actions: amdActions }
   }
   if (/illegal instruction \(0xC000001D\)/i.test(raw)) {
     return {
@@ -4768,6 +4773,16 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       await flushSettingWrites(t('Frame Generation Off'))
       refreshSettingsViewPreservingFocus()
       updateQuickGraphics()
+      break
+    case 'switch-series-s':
+      config.launch.console = 'series-s'
+      await saveConfig(t('Switched to Series S. Try Prepare Shaders again.')).catch(() => undefined)
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'open-amd-driver':
+      await invoke<void>('open_link', { name: 'amd-driver' })
+      setNotice(t('Opened the AMD driver download page.'))
       break
     case 'disable-dlss-int8':
       await setLaunchOptionValue('dlssInt8', 'off')

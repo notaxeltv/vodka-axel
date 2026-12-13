@@ -448,6 +448,14 @@ test('startup recovery renders localized notices and opens only the relevant des
   const unsupportedGpu = state.refineFailureNotice({ message: unsupportedGpuMessage, startupError: null })
   assert.equal(unsupportedGpu.actions[0].action, 'notice-open-setup')
   assert.equal(unsupportedGpu.actions[0].primary, true)
+  const amdCrashMessage =
+    'Crash (0xC0000005 in AMD shader compiler): Update your AMD Radeon driver, try Series S, and share launcher.log if the crash repeats.'
+  state.config.launch.console = 'series-x'
+  const amdCrash = state.refineFailureNotice({ message: amdCrashMessage, startupError: null })
+  assert.equal(amdCrash.actions[0].action, 'switch-series-s')
+  assert.equal(amdCrash.actions[0].primary, true)
+  assert.equal(amdCrash.actions[1].action, 'open-amd-driver')
+  assert.ok(amdCrash.actions.some(a => a.action === 'open-logs'))
   state.setupChecks = [{ id: 'gpupref', fix: true, detail: 'This PC has more than one GPU.' }]
   const bare409 = state.refineFailureNotice({ message: 'internal VODKA error: 0xc0000409', startupError: null })
   assert.equal(bare409.actions[0].action, 'setup-gpupref')
