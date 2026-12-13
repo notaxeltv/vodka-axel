@@ -588,25 +588,25 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
   }
   if (/Shader preparation crashed/i.test(raw)) {
     const pf = setupChecks.find(c => c.id === 'pagefile')
+    const shaderActions: NoticeAction[] = []
     if (pf?.fix) {
-      return {
-        text: raw,
-        actions: [
-          { label: 'Set Pagefile to System Managed', action: 'setup-pagefile', primary: true },
-          { label: t('Prepare Shaders again'), action: 'prepare-again' },
-          { label: t('Open PC Setup'), action: 'notice-open-setup' },
-          logs,
-        ],
-      }
+      shaderActions.push({
+        label: 'Set Pagefile to System Managed',
+        action: 'setup-pagefile',
+        primary: true,
+      })
     }
-    return {
-      text: raw,
-      actions: [
-        { label: t('Prepare Shaders again'), action: 'prepare-again', primary: true },
-        { label: t('Open PC Setup'), action: 'notice-open-setup' },
-        logs,
-      ],
+    shaderActions.push({
+      label: t('Prepare Shaders again'),
+      action: 'prepare-again',
+      primary: shaderActions.length === 0,
+    })
+    if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+      shaderActions.push({ label: t('Get the latest driver'), action: 'setup-driver' })
     }
+    shaderActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+    shaderActions.push(logs)
+    return { text: raw, actions: shaderActions }
   }
   if (/30-Second Hang Watchdog|Known engine fault at the title screen/i.test(raw)) {
     return {
@@ -781,6 +781,13 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
           primary: cppResetActions.length === 0,
         })
       }
+      if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+        cppResetActions.push({
+          label: t('Get the latest driver'),
+          action: 'setup-driver',
+          primary: cppResetActions.length === 0,
+        })
+      }
       cppResetActions.push({
         label: t('Play again'),
         action: 'play-anyway',
@@ -803,6 +810,13 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       cppActions.push({
         label: t('Turn off built-in MFG-Unlocker'),
         action: 'disable-mfg-unlocker',
+        primary: cppActions.length === 0,
+      })
+    }
+    if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+      cppActions.push({
+        label: t('Get the latest driver'),
+        action: 'setup-driver',
         primary: cppActions.length === 0,
       })
     }
@@ -977,6 +991,9 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       }
       if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
         target.push({ label: t('Get the latest driver'), action: 'setup-driver' })
+      }
+      if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
+        target.push({ label: t('Turn on HAGS'), action: 'setup-hags' })
       }
     }
 

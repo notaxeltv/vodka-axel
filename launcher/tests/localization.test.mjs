@@ -434,6 +434,22 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.equal(cppGeneric.actions[0].primary, true)
   assert.ok(cppGeneric.actions.some(a => a.action === 'disable-mfg-unlocker'))
   assert.ok(cppGeneric.actions.some(a => a.action === 'play-anyway'))
+  await setLanguage('en', null)
+  state.setupChecks = [{ id: 'driver', fix: true, title: 'Driver' }]
+  const cppGenericDriver = state.refineFailureNotice({
+    message: 'Play stopped on an error the game or a graphics component did not handle (0xE06D7363).',
+    startupError: null,
+  })
+  assert.ok(cppGenericDriver.actions.some(a => a.action === 'setup-driver'))
+  assert.ok(
+    cppGenericDriver.actions.findIndex(a => a.action === 'setup-driver') <
+      cppGenericDriver.actions.findIndex(a => a.action === 'play-anyway'),
+  )
+  assert.equal(
+    cppGenericDriver.actions.find(a => a.action === 'setup-driver')?.label,
+    'Get the latest driver',
+  )
+  state.setupChecks = []
   state.settingValue = () => 'off'
   state.config.launch.useMfgUnlocker = false
   const cppPlayAgain = state.refineFailureNotice({
@@ -460,7 +476,10 @@ test('startup recovery renders localized notices and opens only the relevant des
   state.config.launch.console = 'series-x'
   state.config.launch.asyncCompute = true
   state.settingValue = key => (key === 'frame_generation' ? '2x' : 'off')
-  state.setupChecks = [{ id: 'nvprofile', fix: true, title: 'NVIDIA profile' }]
+  state.setupChecks = [
+    { id: 'nvprofile', fix: true, title: 'NVIDIA profile' },
+    { id: 'driver', fix: true, title: 'Driver' },
+  ]
   const cppGpuReset = state.refineFailureNotice({
     message:
       'Play stopped on an error the game or a graphics component did not handle (0xE06D7363). The GPU driver reset (0x887A0005): update your graphics driver.',
@@ -471,6 +490,11 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.ok(cppGpuReset.actions.some(a => a.action === 'disable-frame-generation'))
   assert.ok(cppGpuReset.actions.some(a => a.action === 'disable-async-compute'))
   assert.ok(cppGpuReset.actions.some(a => a.action === 'setup-nvprofile'))
+  assert.ok(cppGpuReset.actions.some(a => a.action === 'setup-driver'))
+  assert.ok(
+    cppGpuReset.actions.findIndex(a => a.action === 'setup-nvprofile') <
+      cppGpuReset.actions.findIndex(a => a.action === 'setup-driver'),
+  )
   assert.ok(cppGpuReset.actions.some(a => a.action === 'play-anyway'))
   state.settingValue = () => 'off'
   state.config.launch.asyncCompute = false
@@ -496,10 +520,23 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.equal(illegal.actions[0].primary, true)
   const shaderCrashMessage =
     'Shader preparation crashed (0xC0000005). Click Prepare Shaders again: finished shaders are kept, so it continues where it stopped. If it keeps crashing, update your GPU driver, set your Windows pagefile to System Managed, and close other heavy apps.'
+  state.setupChecks = [
+    { id: 'pagefile', fix: true, detail: 'Pagefile is custom.' },
+    { id: 'driver', fix: true, title: 'Driver' },
+  ]
   const shaderCrash = state.refineFailureNotice({ message: shaderCrashMessage, startupError: null })
   assert.equal(shaderCrash.actions[0].action, 'setup-pagefile')
   assert.equal(shaderCrash.actions[0].primary, true)
   assert.ok(shaderCrash.actions.some(a => a.action === 'prepare-again'))
+  assert.ok(shaderCrash.actions.some(a => a.action === 'setup-driver'))
+  assert.ok(
+    shaderCrash.actions.findIndex(a => a.action === 'prepare-again') <
+      shaderCrash.actions.findIndex(a => a.action === 'setup-driver'),
+  )
+  assert.ok(
+    shaderCrash.actions.findIndex(a => a.action === 'setup-driver') <
+      shaderCrash.actions.findIndex(a => a.action === 'notice-open-setup'),
+  )
   state.setupChecks = []
   const shaderCrashNoPagefile = state.refineFailureNotice({ message: shaderCrashMessage, startupError: null })
   assert.equal(shaderCrashNoPagefile.actions[0].action, 'prepare-again')
@@ -630,15 +667,19 @@ test('startup recovery renders localized notices and opens only the relevant des
   state.setupChecks = [
     { id: 'nvprofile', fix: true, title: 'NVIDIA profile' },
     { id: 'driver', fix: true, title: 'Driver' },
+    { id: 'hags', fix: true, title: 'HAGS' },
   ]
   const hangNv = state.refineFailureNotice({ message: 'GPU failure (0x887A0005)', startupError: null })
   assert.ok(hangNv.actions.some(a => a.action === 'setup-nvprofile'))
   assert.ok(hangNv.actions.some(a => a.action === 'setup-driver'))
+  assert.ok(hangNv.actions.some(a => a.action === 'setup-hags'))
+  assert.equal(hangNv.actions.find(a => a.action === 'setup-hags')?.label, 'Turn on HAGS')
   const hangReported = state.refineFailureNotice({
     message: 'Play stopped after a reported GPU failure (exit 0xC0000409). Check launcher.log for the device error.',
     startupError: null,
   })
   assert.ok(hangReported.actions.some(a => a.action === 'setup-nvprofile'))
+  assert.ok(hangReported.actions.some(a => a.action === 'setup-hags'))
   state.setupChecks = []
   state.settingValue = () => 'off'
   state.config.launch.useMfgUnlocker = true
