@@ -1075,4 +1075,12 @@ export default {
   "Apply the recommended Series profile, fix mid-VRAM Native/FG 3×–4×, and set Prepare Shaders Full.": "Önerilen Series profilini uygulayın, orta VRAM için Native/FG 3×–4× ayarlarını düzeltin ve Prepare Shaders'ı Tam yapın.",
   "Review PC recommendations ({0})": "Bilgisayar önerilerini incele ({0})",
   "Turn on HAGS": "HAGS'ı aç",
+  "~10 GB+ VRAM: Series X with XeSS Quality is the usual sweet spot.": "~10 GB+ VRAM: Series X ile XeSS Kalite genelde en iyi denge.",
+  "Native upscaling on Series X is tight on ~12 GB cards. Prefer XeSS Quality.": "Series X’te yerel yükseltme, ~12 GB kartlarda sıkışıktır. XeSS Kalite tercih edin.",
+  "Switch to XeSS Quality": "XeSS Kalite’ye geç",
+  "Use XeSS Quality with 2× frame generation on Intel Arc.": "Intel Arc’ta XeSS Kalite ile 2× kare oluşturmayı kullanın.",
+  "Apply XeSS 2× Setup": "XeSS 2× ayarlarını uygula",
+  "Series X · XeSS Quality + FG 2×": "Series X · XeSS Kalite + FG 2×",
+  "XeSS Quality + XeSS FG 2×": "XeSS Kalite + XeSS FG 2×",
+  "Series X with XeSS Quality (avoid Native on 12 GB cards; keep Frame Generation at 2×)": "Series X + XeSS Kalite (12 GB kartlarda Yerel’den kaçının; kare üretimini 2× tutun)",
 } satisfies Record<string, string>

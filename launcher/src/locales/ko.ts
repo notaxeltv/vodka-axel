@@ -1288,4 +1288,12 @@ export default {
   "Apply the recommended Series profile, fix mid-VRAM Native/FG 3×–4×, and set Prepare Shaders Full.": "권장 Series 프로필을 적용하고, 중간 VRAM에서 Native/FG 3×–4×를 수정한 뒤 Prepare Shaders를 전체로 설정하세요.",
   "Review PC recommendations ({0})": "PC 권장 사항 확인 ({0})",
   "Turn on HAGS": "HAGS 켜기",
+  "~10 GB+ VRAM: Series X with XeSS Quality is the usual sweet spot.": "~10GB+ VRAM: Series X에 XeSS 품질이 보통 가장 무난합니다.",
+  "Native upscaling on Series X is tight on ~12 GB cards. Prefer XeSS Quality.": "Series X에서 네이티브 업스케일링은 ~12 GB 카드에서 여유가 없습니다. XeSS 품질을 권장합니다.",
+  "Switch to XeSS Quality": "XeSS 품질로 전환",
+  "Use XeSS Quality with 2× frame generation on Intel Arc.": "Intel Arc에서는 XeSS 품질과 2× 프레임 생성을 사용하세요.",
+  "Apply XeSS 2× Setup": "XeSS 2× 구성 적용",
+  "Series X · XeSS Quality + FG 2×": "Series X · XeSS 품질 + FG 2×",
+  "XeSS Quality + XeSS FG 2×": "XeSS 품질 + XeSS FG 2×",
+  "Series X with XeSS Quality (avoid Native on 12 GB cards; keep Frame Generation at 2×)": "Series X + XeSS 품질 (12 GB 카드에서는 네이티브 피하기, 프레임 생성 2× 유지)",
 } satisfies Record<string, string>

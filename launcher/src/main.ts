@@ -273,6 +273,10 @@ function isIntelGpu(): boolean {
   return vendor(hardware) === 'intel'
 }
 
+function gpuKind() {
+  return vendor(hardware)
+}
+
 function selectedRuntimes() {
   return runtimePlan(packages, hardware, {
     upscaler: settingValue('upscaler'), generator: settingValue('frame_generator'),
@@ -540,7 +544,7 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
   const hags = setupChecks.find(c => c.id === 'hags')
   if (
     hags?.fix &&
-    /HAGS|Frame Generation cannot run/i.test(`${raw}\n${backendText(hags.detail)}`)
+    /HAGS|Hardware[- ]Accelerated GPU Scheduling/i.test(raw)
   ) {
     return {
       text: raw,
@@ -1347,6 +1351,7 @@ function renderXessBannerOnPlay(): string {
 
 function presetDrift(): boolean {
   const stack = dlssFgStackState()
+  const nvidia = isNvidiaGpu()
   return presetDriftFromState({
     console: config.launch.console,
     textureDetail: settingValue('texture_detail'),
@@ -1356,19 +1361,23 @@ function presetDrift(): boolean {
     frameGeneration: settingValue('frame_generation'),
     prepareMode: config.launch.prepareMode,
     lazyPipelines: config.launch.lazyPipelines,
-    nvidia: isNvidiaGpu(),
+    kind: gpuKind(),
     frameGenerator: settingValue('frame_generator'),
     reflex: settingValue('reflex'),
     subrenderWorkers: config.launch.subrenderWorkers,
     logicalCores: hardware?.logicalCores,
-    useMfgUnlocker: config.launch.useMfgUnlocker,
-    mfgRequired: stack.mfgRequired,
+    ...(nvidia
+      ? {
+          useMfgUnlocker: config.launch.useMfgUnlocker,
+          mfgRequired: stack.mfgRequired,
+        }
+      : {}),
   })
 }
 
 function recommendedStackAlreadyApplied(): boolean {
-  return graphicsStackMatches({
-    nvidia: isNvidiaGpu(),
+  return !presetDrift() && graphicsStackMatches({
+    kind: gpuKind(),
     upscaler: settingValue('upscaler'),
     upscalerMode: settingValue('upscaler_mode'),
     frameGeneration: settingValue('frame_generation'),
@@ -1417,7 +1426,9 @@ function renderQuickGraphicsInner(): string {
         recommendedPreset()?.console === 'series-x'
           ? isNvidiaGpu()
             ? t('~10 GB+ VRAM: Series X with DLSS Quality is the usual sweet spot.')
-            : t('~10 GB+ VRAM: Series X with FSR Quality is the usual sweet spot.')
+            : isIntelGpu()
+              ? t('~10 GB+ VRAM: Series X with XeSS Quality is the usual sweet spot.')
+              : t('~10 GB+ VRAM: Series X with FSR Quality is the usual sweet spot.')
           : t('Series S uses less video memory. Series X shows more detail.'),
         renderSegmentedHtml('option', 'console', config.launch.console, [
           { value: 'series-s', label: 'Series S' },
@@ -1488,7 +1499,7 @@ function renderFactsBarInner(): string {
     </button>${
       ready && presetDrift()
         ? `
-    <button type="button" class="fact-item clickable" data-action="apply-best-preset" title="${tx('Apply the recommended settings for this PC')}">
+    <button type="button" class="fact-item clickable" id="fact-tune" data-action="apply-best-preset" title="${tx('Apply the recommended settings for this PC')}" aria-label="${tx('Apply the recommended settings for this PC')}">
       <span class="dot warn"></span>
       <span>${tx('Tune graphics')}</span>
     </button>`
@@ -1838,20 +1849,24 @@ function seriesXHighFgIsRisky(): boolean {
 
 function renderMidVramRiskCallouts(): string {
   let html = ''
-  const nvidia = isNvidiaGpu()
+  const kind = gpuKind()
   if (seriesXNativeIsRisky()) {
     html += `
     <div class="callout" role="note">
       <div class="callout-body">
         <span class="callout-icon">${icons.info}</span>
-        <p class="callout-text">${nvidia
+        <p class="callout-text">${kind === 'nvidia'
           ? tx('Native/DLAA on Series X is tight on ~12 GB cards (e.g. RTX 3080). Prefer DLSS Quality.')
-          : tx('Native upscaling on Series X is tight on ~12 GB cards. Prefer FSR Quality.')}</p>
+          : kind === 'intel'
+            ? tx('Native upscaling on Series X is tight on ~12 GB cards. Prefer XeSS Quality.')
+            : tx('Native upscaling on Series X is tight on ~12 GB cards. Prefer FSR Quality.')}</p>
       </div>
       <div class="callout-actions">
-        <button type="button" class="btn sm primary" data-action="apply-best-preset">${nvidia
+        <button type="button" class="btn sm primary" data-action="apply-best-preset">${kind === 'nvidia'
           ? tx('Switch to DLSS Quality')
-          : tx('Switch to FSR Quality')}</button>
+          : kind === 'intel'
+            ? tx('Switch to XeSS Quality')
+            : tx('Switch to FSR Quality')}</button>
       </div>
     </div>`
   }
@@ -1878,21 +1893,25 @@ function renderUpscalingCallout(): string {
   const alreadyApplied = recommendedStackAlreadyApplied()
 
   if (!nvidia) {
+    if (alreadyApplied) return nativeRisk
+    const intel = isIntelGpu()
     return `${nativeRisk}
       <div class="callout" role="note">
         <div class="callout-body">
           <span class="callout-icon">${icons.info}</span>
           <p class="callout-text">
-            ${vendor(hardware) === 'amd' ? tx('Use FSR on Radeon. DLSS requires an NVIDIA RTX card.') : tx('Try FSR Quality with 2× frame generation on AMD or Intel.')}
+            ${intel
+              ? tx('Use XeSS Quality with 2× frame generation on Intel Arc.')
+              : vendor(hardware) === 'amd'
+                ? tx('Use FSR on Radeon. DLSS requires an NVIDIA RTX card.')
+                : tx('Try FSR Quality with 2× frame generation on AMD or Intel.')}
           </p>
         </div>
-        ${
-          alreadyApplied
-            ? ''
-            : `<div class="callout-actions">
-          <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx('Apply FSR 2× Setup')}</button>
-        </div>`
-        }
+        <div class="callout-actions">
+          <button type="button" class="btn sm primary" data-action="apply-best-preset">${intel
+            ? tx('Apply XeSS 2× Setup')
+            : tx('Apply FSR 2× Setup')}</button>
+        </div>
       </div>`
   }
 
@@ -3726,8 +3745,8 @@ function applyHardwareLaunchTweaks(preset: { console: string; texture: string } 
   return launchChanged
 }
 
-function queueRecommendedGraphics(nvidia: boolean): void {
-  const stack = recommendedGraphicsStack(nvidia)
+function queueRecommendedGraphics(kind = gpuKind()): void {
+  const stack = recommendedGraphicsStack(kind)
   pendingSettingWrites.upscaler = stack.upscaler
   pendingSettingWrites.upscaler_mode = stack.upscalerMode
   pendingSettingWrites.frame_generation = stack.frameGeneration
@@ -3742,9 +3761,24 @@ function queueRecommendedGraphics(nvidia: boolean): void {
   }
 }
 
+function applyRecommendedNotice(): string {
+  const kind = gpuKind()
+  const preset = recommendedPreset()
+  if (kind === 'nvidia') {
+    return preset?.console === 'series-x'
+      ? t('Series X · DLSS Quality + FG 2×')
+      : t('DLSS Quality + DLSS FG 2× + Reflex')
+  }
+  if (kind === 'intel') {
+    return preset?.console === 'series-x'
+      ? t('Series X · XeSS Quality + FG 2×')
+      : t('XeSS Quality + XeSS FG 2×')
+  }
+  return t('FSR Quality + FSR FG 2×')
+}
+
 async function applyBestPreset(): Promise<void> {
   if (isBusyProcess() || runtimeBusy || modsBusy || updateInstalling || setupBusy) return
-  const nvidia = isNvidiaGpu()
   const preset = recommendedPreset()
   const launchChanged = applyHardwareLaunchTweaks(preset)
   if (
@@ -3758,16 +3792,12 @@ async function applyBestPreset(): Promise<void> {
   if (launchChanged) {
     await saveConfig().catch(() => undefined)
   }
-  queueRecommendedGraphics(nvidia)
-  const notice = nvidia
-    ? preset?.console === 'series-x'
-      ? t('Series X · DLSS Quality + FG 2×')
-      : t('DLSS Quality + DLSS FG 2× + Reflex')
-    : t('FSR Quality + FSR FG 2×')
-  await flushSettingWrites(notice)
+  queueRecommendedGraphics()
+  await flushSettingWrites(applyRecommendedNotice())
   refreshSettingsViewPreservingFocus()
   updateQuickGraphics()
   updateFactsBar()
+  if (!presetDrift()) setNotice()
 }
 
 async function resetActiveSettingsTab(): Promise<void> {
@@ -3902,28 +3932,18 @@ async function applySetupFix(id: string): Promise<boolean> {
   try {
     if (id === 'preset') {
       const preset = recommendedPreset()
-      const nvidia = isNvidiaGpu()
       if (preset) {
-        let textureQueued = false
         if (preset.texture !== 'default' && settingValue('texture_detail') !== preset.texture) {
           values.texture_detail = preset.texture
           pendingSettingWrites.texture_detail = preset.texture
-          textureQueued = true
         }
         if (applyHardwareLaunchTweaks(preset)) {
           await saveConfig()
         }
-        queueRecommendedGraphics(nvidia)
-        if (nvidia) {
-          const notice = preset.console === 'series-x'
-            ? t('Series X · DLSS Quality + FG 2×')
-            : t('DLSS Quality + DLSS FG 2× + Reflex')
-          await flushSettingWrites(notice)
-        } else if (Object.keys(pendingSettingWrites).length > 0) {
-          await flushSettingWrites(t('FSR Quality + FSR FG 2×'))
-        } else if (textureQueued) {
-          await flushSettingWrites(t('Recommended settings'))
-        }
+        queueRecommendedGraphics()
+        await flushSettingWrites(applyRecommendedNotice())
+        updateQuickGraphics()
+        updateFactsBar()
       }
       setupResults[id] = t('Recommended settings applied.')
     } else if (id === 'gpu') {

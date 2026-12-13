@@ -460,11 +460,12 @@ fn check_preset(
         lazy_pipelines,
     );
     let wanted = if want_console == "series-x" {
-        if facts.vendor == 0x10de {
-            "Series X with DLSS Quality (avoid Native/DLAA on 12 GB cards; keep Frame Generation at 2×)"
-                .to_owned()
-        } else {
-            "Series X with FSR Quality (avoid Native on 12 GB cards; keep Frame Generation at 2×)".to_owned()
+        match facts.vendor {
+            0x10de => "Series X with DLSS Quality (avoid Native/DLAA on 12 GB cards; keep Frame Generation at 2×)"
+                .to_owned(),
+            0x8086 => "Series X with XeSS Quality (avoid Native on 12 GB cards; keep Frame Generation at 2×)"
+                .to_owned(),
+            _ => "Series X with FSR Quality (avoid Native on 12 GB cards; keep Frame Generation at 2×)".to_owned(),
         }
     } else if want_texture == "default" {
         "Series S".to_owned()

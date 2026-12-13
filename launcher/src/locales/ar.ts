@@ -1075,4 +1075,12 @@ export default {
   "Apply the recommended Series profile, fix mid-VRAM Native/FG 3×–4×, and set Prepare Shaders Full.": "طبّق ملف Series الموصى به، وعالج وضع Native/FG 3×–4× على بطاقات VRAM المتوسطة، واضبط Prepare Shaders على Full.",
   "Review PC recommendations ({0})": "مراجعة توصيات الكمبيوتر ({0})",
   "Turn on HAGS": "تشغيل HAGS",
+  "~10 GB+ VRAM: Series X with XeSS Quality is the usual sweet spot.": "~10 جيجابايت+ من ذاكرة الفيديو: Series X مع جودة XeSS عادةً هو التوازن الأفضل.",
+  "Native upscaling on Series X is tight on ~12 GB cards. Prefer XeSS Quality.": "التحجيم الأصلي على Series X ضيق على بطاقات ~12 غيغابايت. فضّل جودة XeSS.",
+  "Switch to XeSS Quality": "التبديل إلى جودة XeSS",
+  "Use XeSS Quality with 2× frame generation on Intel Arc.": "استخدم جودة XeSS مع توليد الإطارات بمضاعف 2× على Intel Arc.",
+  "Apply XeSS 2× Setup": "تطبيق إعدادات XeSS 2×",
+  "Series X · XeSS Quality + FG 2×": "Series X · جودة XeSS + FG 2×",
+  "XeSS Quality + XeSS FG 2×": "جودة XeSS + XeSS FG 2×",
+  "Series X with XeSS Quality (avoid Native on 12 GB cards; keep Frame Generation at 2×)": "Series X مع جودة XeSS (تجنّب الأصلي على بطاقات 12 غيغابايت؛ أبقِ توليد الإطارات على 2×)",
 } satisfies Record<string, string>

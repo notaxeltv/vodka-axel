@@ -2,6 +2,8 @@ export type ConsolePreset = 'series-s' | 'series-x'
 
 export type RecommendedPreset = { console: ConsolePreset; texture: string }
 
+export type GpuKind = 'nvidia' | 'amd' | 'intel' | 'unknown'
+
 export type GraphicsStack = {
   upscaler: string
   upscalerMode: string
@@ -18,15 +20,29 @@ export function recommendedPresetFromVram(vramGiB: number): RecommendedPreset | 
   return { console: 'series-x', texture: 'default' }
 }
 
-/** DLSS stack on NVIDIA, FSR stack otherwise. */
-export function recommendedGraphicsStack(nvidia: boolean): GraphicsStack {
-  if (nvidia) {
+function resolveGpuKind(kind: GpuKind | boolean): GpuKind {
+  if (typeof kind === 'boolean') return kind ? 'nvidia' : 'amd'
+  return kind
+}
+
+/** DLSS on NVIDIA, XeSS on Intel, FSR otherwise. Boolean true→nvidia / false→amd for back-compat. */
+export function recommendedGraphicsStack(kind: GpuKind | boolean): GraphicsStack {
+  const resolved = resolveGpuKind(kind)
+  if (resolved === 'nvidia') {
     return {
       upscaler: 'dlss',
       upscalerMode: 'quality',
       frameGeneration: '2x',
       frameGenerator: 'dlss',
       reflex: 'on',
+    }
+  }
+  if (resolved === 'intel') {
+    return {
+      upscaler: 'xess',
+      upscalerMode: 'quality',
+      frameGeneration: '2x',
+      frameGenerator: 'xess',
     }
   }
   return {
@@ -64,16 +80,25 @@ export function seriesXHighFgRisky(params: {
   return fg === '3x' || fg === '4x'
 }
 
+function stackKindFromParams(params: { kind?: GpuKind; nvidia?: boolean }): GpuKind | undefined {
+  if (params.kind != null) return params.kind
+  if (params.nvidia != null) return params.nvidia ? 'nvidia' : 'amd'
+  return undefined
+}
+
 /** Exact Quality + 2× + matching generator (+ Reflex on NVIDIA). */
 export function graphicsStackMatches(params: {
-  nvidia: boolean
+  kind?: GpuKind
+  nvidia?: boolean
   upscaler: string
   upscalerMode: string
   frameGeneration: string
   frameGenerator: string
   reflex?: string
 }): boolean {
-  const want = recommendedGraphicsStack(params.nvidia)
+  const kind = stackKindFromParams(params)
+  if (kind == null) return false
+  const want = recommendedGraphicsStack(kind)
   if (params.upscaler !== want.upscaler) return false
   if (params.upscalerMode !== want.upscalerMode) return false
   if (params.frameGeneration !== want.frameGeneration) return false
@@ -82,21 +107,26 @@ export function graphicsStackMatches(params: {
   return true
 }
 
-/** NVIDIA on FSR/XeSS or AMD/Intel on DLSS; wrong FG generator while FG is on. */
+/** NVIDIA on FSR/XeSS, Intel on DLSS/FSR, AMD/unknown on DLSS; wrong FG generator while FG is on. */
 export function graphicsStackFamilyDrift(params: {
-  nvidia: boolean
+  kind?: GpuKind
+  nvidia?: boolean
   upscaler: string
   frameGeneration: string
   frameGenerator: string
 }): boolean {
+  const kind = stackKindFromParams(params) ?? 'amd'
   const up = String(params.upscaler ?? '').trim().toLowerCase()
   const gen = String(params.frameGenerator ?? '').trim().toLowerCase()
   const fg = String(params.frameGeneration ?? '').trim().toLowerCase()
   const fgOn = fg !== '' && fg !== 'off' && fg !== 'default'
 
-  if (params.nvidia) {
+  if (kind === 'nvidia') {
     if (up === 'fsr' || up === 'xess') return true
     if (fgOn && gen !== 'dlss' && gen !== 'default') return true
+  } else if (kind === 'intel') {
+    if (up === 'dlss' || up === 'fsr') return true
+    if (fgOn && gen !== 'xess' && gen !== 'default') return true
   } else {
     if (up === 'dlss') return true
     if (fgOn && gen === 'dlss') return true
@@ -114,6 +144,7 @@ export function presetDriftFromState(params: {
   frameGeneration: string
   prepareMode?: string
   lazyPipelines?: boolean
+  kind?: GpuKind
   nvidia?: boolean
   frameGenerator?: string
   reflex?: string
@@ -137,10 +168,11 @@ export function presetDriftFromState(params: {
   if (params.mfgRequired != null && params.useMfgUnlocker != null) {
     if (params.mfgRequired !== params.useMfgUnlocker) return true
   }
-  if (params.nvidia != null && params.frameGenerator != null) {
+  const kind = stackKindFromParams(params)
+  if (kind != null && params.frameGenerator != null) {
     if (
       graphicsStackFamilyDrift({
-        nvidia: params.nvidia,
+        kind,
         upscaler: params.upscaler,
         frameGeneration: params.frameGeneration,
         frameGenerator: params.frameGenerator,

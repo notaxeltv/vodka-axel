@@ -1316,4 +1316,12 @@ export default {
   "Apply the recommended Series profile, fix mid-VRAM Native/FG 3×–4×, and set Prepare Shaders Full.": "套用建議的 Series 設定檔，修正中等 VRAM 下的 Native/FG 3×–4×，並將 Prepare Shaders 設為完整。",
   "Review PC recommendations ({0})": "查看電腦最佳化建議（{0}）",
   "Turn on HAGS": "開啟 HAGS",
+  "~10 GB+ VRAM: Series X with XeSS Quality is the usual sweet spot.": "~10 GB 以上視訊記憶體：Series X 搭配 XeSS 畫質通常是最佳平衡。",
+  "Native upscaling on Series X is tight on ~12 GB cards. Prefer XeSS Quality.": "Series X 下原生超解析度在約 12 GB 顯示卡上較吃緊，建議改用 XeSS 畫質。",
+  "Switch to XeSS Quality": "切換到 XeSS 畫質",
+  "Use XeSS Quality with 2× frame generation on Intel Arc.": "在 Intel Arc 上使用 XeSS 畫質並開啟 2× 影格生成。",
+  "Apply XeSS 2× Setup": "套用 XeSS 2× 設定",
+  "Series X · XeSS Quality + FG 2×": "Series X · XeSS 畫質 + FG 2×",
+  "XeSS Quality + XeSS FG 2×": "XeSS 畫質 + XeSS FG 2×",
+  "Series X with XeSS Quality (avoid Native on 12 GB cards; keep Frame Generation at 2×)": "Series X + XeSS 畫質（12 GB 顯示卡避免原生，影格生成維持 2×）",
 } satisfies Record<string, string>

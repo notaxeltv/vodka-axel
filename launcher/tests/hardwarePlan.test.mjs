@@ -156,6 +156,97 @@ test('graphicsStackMatches and family drift', () => {
   )
 })
 
+test('intel XeSS stack and family drift', () => {
+  assert.deepEqual(recommendedGraphicsStack('intel'), {
+    upscaler: 'xess',
+    upscalerMode: 'quality',
+    frameGeneration: '2x',
+    frameGenerator: 'xess',
+  })
+  assert.equal(
+    graphicsStackMatches({
+      kind: 'intel',
+      upscaler: 'xess',
+      upscalerMode: 'quality',
+      frameGeneration: '2x',
+      frameGenerator: 'xess',
+    }),
+    true,
+  )
+  assert.equal(
+    graphicsStackMatches({
+      kind: 'intel',
+      upscaler: 'fsr',
+      upscalerMode: 'quality',
+      frameGeneration: '2x',
+      frameGenerator: 'fsr',
+    }),
+    false,
+  )
+  assert.equal(
+    graphicsStackFamilyDrift({
+      kind: 'intel',
+      upscaler: 'dlss',
+      frameGeneration: '2x',
+      frameGenerator: 'dlss',
+    }),
+    true,
+  )
+  assert.equal(
+    graphicsStackFamilyDrift({
+      kind: 'intel',
+      upscaler: 'fsr',
+      frameGeneration: '2x',
+      frameGenerator: 'fsr',
+    }),
+    true,
+  )
+  assert.equal(
+    graphicsStackFamilyDrift({
+      kind: 'intel',
+      upscaler: 'xess',
+      frameGeneration: '2x',
+      frameGenerator: 'fsr',
+    }),
+    true,
+  )
+  assert.equal(
+    graphicsStackFamilyDrift({
+      kind: 'intel',
+      upscaler: 'xess',
+      frameGeneration: '2x',
+      frameGenerator: 'xess',
+    }),
+    false,
+  )
+  assert.equal(
+    presetDriftFromState({
+      console: 'series-x',
+      textureDetail: 'default',
+      vramGiB: 12,
+      upscaler: 'fsr',
+      upscalerMode: 'quality',
+      frameGeneration: '2x',
+      kind: 'intel',
+      frameGenerator: 'fsr',
+    }),
+    true,
+  )
+  assert.equal(
+    presetDriftFromState({
+      console: 'series-x',
+      textureDetail: 'default',
+      vramGiB: 12,
+      upscaler: 'xess',
+      upscalerMode: 'quality',
+      frameGeneration: '2x',
+      kind: 'intel',
+      frameGenerator: 'xess',
+    }),
+    false,
+  )
+})
+
 test('presetDriftFromState', () => {
   const base = {
     console: 'series-x',
