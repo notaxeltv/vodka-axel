@@ -319,6 +319,7 @@ test('startup recovery renders localized notices and opens only the relevant des
     t, esc, backendText, tx: (...args) => esc(t(...args)), icons: {}, notice: undefined,
     setupChecks: [{ fix: true }], isBulkSetupFix: () => true,
     isMidVramDesktop: () => false, vramGiB: () => 12,
+    seriesXHighFgIsRisky: () => false, midVramInt8FgIsRisky: () => false,
     config: { paths: { gameDir: 'F:/old', larpExe: 'F:/vodka.exe' }, launch: { dlssInt8: 'm-perf' } },
     pathFields: [{ key: 'gameDir', label: 'Game Folder' }], updateInstalling: false, updateRevision: 0,
     tab: 'Play', capturingBind: {}, runtimeBusy: false, runtimeRequest: 0, renderPane() {},
@@ -604,6 +605,17 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.equal(nvidiaFgHags.actions[0].primary, true)
   assert.ok(nvidiaFgHags.actions.some(a => a.action === 'disable-mfg-unlocker'))
   assert.ok(!nvidiaFgHags.actions.find(a => a.action === 'disable-mfg-unlocker')?.primary)
+  state.setupChecks = [
+    { id: 'hags', fix: true, title: 'HAGS' },
+    { id: 'overlays', status: 'warn', detail: 'Discord overlay is running.' },
+  ]
+  const nvidiaFgOverlays = state.refineFailureNotice({
+    message:
+      'Crash (0xC0000005 in NVIDIA / Frame Gen driver): Try turning off Built-in MFG-Unlocker or Frame Generation, and update your NVIDIA driver.',
+    startupError: null,
+  })
+  assert.ok(nvidiaFgOverlays.actions.some(a => a.action === 'notice-open-setup'))
+  assert.equal(nvidiaFgOverlays.actions[0].action, 'setup-hags')
   state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
   const heapPagefile = state.refineFailureNotice({
     message: 'Heap corruption (0xC0000374): overlays or Frame Generation can corrupt the process heap.',
@@ -710,9 +722,13 @@ test('startup recovery renders localized notices and opens only the relevant des
   state.isMidVramDesktop = () => false
   state.config.launch.resolution = undefined
   state.config.launch.asyncCompute = true
+  state.seriesXHighFgIsRisky = () => false
+  state.midVramInt8FgIsRisky = () => false
   const gpuHang = state.refineFailureNotice({ message: 'GPU failure (0x887A0005)', startupError: null })
   assert.ok(gpuHang.actions.some(a => a.action === 'enable-gpu-crash-diagnostics'))
   assert.ok(gpuHang.actions.some(a => a.action === 'disable-async-compute'))
+  assert.ok(!gpuHang.actions.some(a => a.action === 'apply-best-preset'))
+  assert.ok(!gpuHang.actions.some(a => a.action === 'disable-dlss-int8'))
   state.config.launch.gpuCrashDiagnostics = true
   const gpuHangLogged = state.refineFailureNotice({ message: 'GPU failure (0x887A0006)', startupError: null })
   assert.ok(!gpuHangLogged.actions.some(a => a.action === 'enable-gpu-crash-diagnostics'))
@@ -734,6 +750,33 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.ok(gpuHangMitigations.actions.some(a => a.action === 'disable-ray-reconstruction'))
   assert.ok(gpuHangMitigations.actions.some(a => a.action === 'set-upscaler-balanced'))
   assert.ok(gpuHangMitigations.actions.some(a => a.action === 'set-texture-2-levels-down'))
+  assert.ok(!gpuHangMitigations.actions.some(a => a.action === 'apply-best-preset'))
+  assert.ok(!gpuHangMitigations.actions.some(a => a.action === 'disable-dlss-int8'))
+  state.settingValue = key => {
+    if (key === 'frame_generation') return '4x'
+    return 'off'
+  }
+  state.seriesXHighFgIsRisky = () => true
+  const gpuHangFg34 = state.refineFailureNotice({ message: 'GPU failure (0x887A0005)', startupError: null })
+  assert.ok(gpuHangFg34.actions.some(a => a.action === 'apply-best-preset'))
+  assert.equal(gpuHangFg34.actions.find(a => a.action === 'apply-best-preset')?.label, 'Switch to FG 2×')
+  assert.ok(gpuHangFg34.actions.some(a => a.action === 'disable-frame-generation'))
+  assert.ok(
+    gpuHangFg34.actions.findIndex(a => a.action === 'apply-best-preset') <
+      gpuHangFg34.actions.findIndex(a => a.action === 'disable-frame-generation'),
+  )
+  state.seriesXHighFgIsRisky = () => false
+  state.midVramInt8FgIsRisky = () => true
+  const gpuHangInt8 = state.refineFailureNotice({ message: 'GPU failure (0x887A0005)', startupError: null })
+  assert.ok(gpuHangInt8.actions.some(a => a.action === 'disable-dlss-int8'))
+  state.midVramInt8FgIsRisky = () => false
+  state.settingValue = key => {
+    if (key === 'frame_generation') return '2x'
+    if (key === 'ray_reconstruction') return 'on'
+    if (key === 'upscaler_mode') return 'quality'
+    if (key === 'texture_detail') return 'default'
+    return 'off'
+  }
   state.setupChecks = [
     { id: 'nvprofile', fix: true, title: 'NVIDIA profile' },
     { id: 'driver', fix: true, title: 'Driver' },

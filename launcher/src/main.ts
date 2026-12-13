@@ -706,6 +706,13 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
       nvidiaFgActions.push({ label: t('Get the latest driver'), action: 'setup-driver' })
     }
+    if (
+      setupChecks.some(
+        c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
+      )
+    ) {
+      nvidiaFgActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+    }
     nvidiaFgActions.push(logs)
     return { text: raw, actions: nvidiaFgActions }
   }
@@ -1076,12 +1083,22 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     ) {
       vramActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
     }
+    if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
+      vramActions.push({
+        label: t('Switch to FG 2×'),
+        action: 'apply-best-preset',
+        primary: vramActions.length === 0,
+      })
+    }
     if (fg !== 'off' && fg !== 'default' && fg !== '0') {
       vramActions.push({
         label: t('Turn off Frame Generation'),
         action: 'disable-frame-generation',
         primary: vramActions.length === 0,
       })
+    }
+    if (typeof midVramInt8FgIsRisky === 'function' && midVramInt8FgIsRisky()) {
+      vramActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
     }
     if (rr === 'on') {
       vramActions.push({ label: t('Turn off Ray Reconstruction'), action: 'disable-ray-reconstruction' })
