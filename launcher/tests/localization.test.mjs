@@ -582,6 +582,11 @@ test('startup recovery renders localized notices and opens only the relevant des
   state.fgWithVsyncIsRisky = () => false
   state.midVramInt8FgIsRisky = () => false
   state.midVramSeriesX4kIsRisky = () => false
+  const cppNo1440 = state.refineFailureNotice({
+    message: 'Unhandled C++ exception (0xE06D7363) with no further detail.',
+    startupError: null,
+  })
+  assert.ok(!cppNo1440.actions.some(a => a.action === 'set-resolution-1440'))
   state.isMidVramDesktop = () => false
   state.config.launch.resolution = undefined
   state.config.launch.asyncCompute = false
@@ -973,6 +978,18 @@ test('startup recovery renders localized notices and opens only the relevant des
   state.fgWithVsyncIsRisky = () => false
   state.config.launch.asyncCompute = false
   state.config.launch.useMfgUnlocker = true
+  state.config.launch.console = 'series-s'
+  state.settingValue = () => 'off'
+  state.setupChecks = [{ id: 'driver', fix: true, title: 'Driver' }]
+  const nvidiaFgOff = state.refineFailureNotice({
+    message:
+      'Crash (0xC0000005 in NVIDIA / Frame Gen driver): Try turning off Built-in MFG-Unlocker or Frame Generation, and update your NVIDIA driver.',
+    startupError: null,
+  })
+  assert.ok(!nvidiaFgOff.actions.some(a => a.action === 'disable-frame-generation'))
+  assert.equal(nvidiaFgOff.actions.filter(a => a.primary).length, 1)
+  assert.equal(nvidiaFgOff.actions[0].action, 'disable-mfg-unlocker')
+  assert.equal(nvidiaFgOff.actions[0].primary, true)
   state.settingValue = key => (key === 'frame_generation' ? '2x' : 'off')
   state.config.launch.console = 'series-x'
   state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
@@ -1012,6 +1029,20 @@ test('startup recovery renders localized notices and opens only the relevant des
   })
   assert.ok(!heapNoMfg.actions.some(a => a.action === 'disable-mfg-unlocker'))
   state.config.launch.useMfgUnlocker = true
+  state.config.launch.console = 'series-s'
+  state.settingValue = () => 'off'
+  state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
+  const heapFgOff = state.refineFailureNotice({
+    message: 'Heap corruption (0xC0000374): overlays or Frame Generation can corrupt the process heap.',
+    startupError: null,
+  })
+  assert.ok(!heapFgOff.actions.some(a => a.action === 'disable-frame-generation'))
+  assert.equal(heapFgOff.actions.filter(a => a.primary).length, 1)
+  assert.equal(heapFgOff.actions[0].action, 'disable-mfg-unlocker')
+  assert.equal(heapFgOff.actions[0].primary, true)
+  assert.ok(heapFgOff.actions.some(a => a.action === 'setup-pagefile'))
+  assert.ok(!heapFgOff.actions.find(a => a.action === 'setup-pagefile')?.primary)
+  state.config.launch.console = 'series-x'
   state.config.launch.asyncCompute = true
   state.config.launch.gpuCrashDiagnostics = false
   state.fgWithVsyncIsRisky = () => true
@@ -1279,8 +1310,24 @@ test('startup recovery renders localized notices and opens only the relevant des
   state.midVramInt8FgIsRisky = () => false
   state.fgWithVsyncIsRisky = () => false
   state.config.launch.asyncCompute = false
-  state.config.launch.useMfgUnlocker = false
+  state.config.launch.console = 'series-s'
+  state.config.launch.useMfgUnlocker = true
+  state.config.launch.disableNativeMods = false
   state.settingValue = () => 'off'
+  state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
+  const gameCodeFgOff = state.refineFailureNotice({
+    message: 'Crash (0xC0000005 inside game code): restore unmodified .rpf files.',
+    startupError: null,
+  })
+  assert.ok(!gameCodeFgOff.actions.some(a => a.action === 'disable-frame-generation'))
+  assert.equal(gameCodeFgOff.actions.filter(a => a.primary).length, 1)
+  assert.equal(gameCodeFgOff.actions[0].action, 'disable-mfg-unlocker')
+  assert.equal(gameCodeFgOff.actions[0].primary, true)
+  assert.ok(gameCodeFgOff.actions.some(a => a.action === 'disable-native-mods'))
+  assert.ok(!gameCodeFgOff.actions.find(a => a.action === 'disable-native-mods')?.primary)
+  assert.ok(gameCodeFgOff.actions.some(a => a.action === 'setup-pagefile'))
+  assert.ok(!gameCodeFgOff.actions.find(a => a.action === 'setup-pagefile')?.primary)
+  state.config.launch.useMfgUnlocker = false
   state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
   state.config.paths.gameDir = ''
   const gameCodePick = state.refineFailureNotice({
@@ -1339,8 +1386,10 @@ test('startup recovery renders localized notices and opens only the relevant des
     vramOom1440.actions.findIndex(a => a.action === 'switch-series-s') <
       vramOom1440.actions.findIndex(a => a.action === 'set-resolution-1440'),
   )
-  state.isMidVramDesktop = () => false
   state.midVramSeriesX4kIsRisky = () => false
+  const vramNo1440 = state.refineFailureNotice({ message: 'Out of VRAM (0xC0000409)', startupError: null })
+  assert.ok(!vramNo1440.actions.some(a => a.action === 'set-resolution-1440'))
+  state.isMidVramDesktop = () => false
   state.config.launch.resolution = undefined
   state.config.launch.asyncCompute = true
   state.seriesXHighFgIsRisky = () => false
@@ -1623,9 +1672,27 @@ test('startup recovery renders localized notices and opens only the relevant des
   state.midVramInt8FgIsRisky = () => false
   state.midVramSeriesX4kIsRisky = () => false
   state.config.launch.asyncCompute = false
+  state.config.launch.console = 'series-s'
+  state.config.launch.useMfgUnlocker = true
+  state.config.launch.disableNativeMods = false
+  state.config.launch.dlssInt8 = 'off'
+  state.settingValue = () => 'off'
+  state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
+  const accessViolationFgOff = state.refineFailureNotice({
+    message:
+      'Crash (0xC0000005 access violation): Try Frame Generation Off or DLSS INT8 Off, ensure Windows pagefile is System Managed, and check crashes.log in Open Logs Folder.',
+    startupError: null,
+  })
+  assert.ok(!accessViolationFgOff.actions.some(a => a.action === 'disable-frame-generation'))
+  assert.equal(accessViolationFgOff.actions.filter(a => a.primary).length, 1)
+  assert.equal(accessViolationFgOff.actions[0].action, 'disable-mfg-unlocker')
+  assert.equal(accessViolationFgOff.actions[0].primary, true)
+  assert.ok(accessViolationFgOff.actions.some(a => a.action === 'disable-native-mods'))
+  assert.ok(!accessViolationFgOff.actions.find(a => a.action === 'disable-native-mods')?.primary)
+  assert.ok(accessViolationFgOff.actions.some(a => a.action === 'setup-pagefile'))
+  assert.ok(!accessViolationFgOff.actions.find(a => a.action === 'setup-pagefile')?.primary)
   state.config.launch.useMfgUnlocker = false
   state.setupChecks = []
-  state.settingValue = () => 'off'
   state.config.launch.gpuCrashDiagnostics = false
   state.config.launch.console = 'series-s'
   state.config.launch.asyncCompute = false

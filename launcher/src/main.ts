@@ -666,7 +666,11 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       })
     }
     if (config.launch.useMfgUnlocker) {
-      titleActions.push({ label: t('Turn off built-in MFG-Unlocker'), action: 'disable-mfg-unlocker' })
+      titleActions.push({
+        label: t('Turn off built-in MFG-Unlocker'),
+        action: 'disable-mfg-unlocker',
+        primary: titleActions.length === 0,
+      })
     }
     if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
       titleActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
@@ -747,7 +751,11 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       })
     }
     if (config.launch.useMfgUnlocker) {
-      hangActions.push({ label: t('Turn off built-in MFG-Unlocker'), action: 'disable-mfg-unlocker' })
+      hangActions.push({
+        label: t('Turn off built-in MFG-Unlocker'),
+        action: 'disable-mfg-unlocker',
+        primary: hangActions.length === 0,
+      })
     }
     if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
       hangActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
@@ -1000,7 +1008,11 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       })
     }
     if (config.launch.useMfgUnlocker) {
-      heapActions.push({ label: t('Turn off built-in MFG-Unlocker'), action: 'disable-mfg-unlocker' })
+      heapActions.push({
+        label: t('Turn off built-in MFG-Unlocker'),
+        action: 'disable-mfg-unlocker',
+        primary: heapActions.length === 0,
+      })
     }
     if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
       heapActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
@@ -1016,7 +1028,11 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       heapActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
     }
     if (setupChecks.some(c => c.id === 'pagefile' && c.fix)) {
-      heapActions.push({ label: 'Set Pagefile to System Managed', action: 'setup-pagefile' })
+      heapActions.push({
+        label: 'Set Pagefile to System Managed',
+        action: 'setup-pagefile',
+        primary: heapActions.length === 0,
+      })
     }
     if (!config.launch.gpuCrashDiagnostics) {
       heapActions.push({ label: t('Turn on GPU crash details'), action: 'enable-gpu-crash-diagnostics' })
@@ -1362,7 +1378,11 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       })
     }
     if (config.launch.useMfgUnlocker) {
-      avActions.push({ label: t('Turn off built-in MFG-Unlocker'), action: 'disable-mfg-unlocker' })
+      avActions.push({
+        label: t('Turn off built-in MFG-Unlocker'),
+        action: 'disable-mfg-unlocker',
+        primary: avActions.length === 0,
+      })
     }
     const int8 = String(config.launch.dlssInt8 ?? 'off').trim().toLowerCase()
     if (
@@ -1374,7 +1394,11 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       avActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
     }
     if (!config.launch.disableNativeMods) {
-      avActions.push({ label: t('Turn off native mods'), action: 'disable-native-mods' })
+      avActions.push({
+        label: t('Turn off native mods'),
+        action: 'disable-native-mods',
+        primary: avActions.length === 0,
+      })
     }
     if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
       avActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
@@ -1387,7 +1411,11 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       avActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
     }
     if (setupChecks.some(c => c.id === 'pagefile' && c.fix)) {
-      avActions.push({ label: 'Set Pagefile to System Managed', action: 'setup-pagefile' })
+      avActions.push({
+        label: 'Set Pagefile to System Managed',
+        action: 'setup-pagefile',
+        primary: avActions.length === 0,
+      })
     }
     if (!config.launch.gpuCrashDiagnostics) {
       avActions.push({ label: t('Turn on GPU crash details'), action: 'enable-gpu-crash-diagnostics' })
@@ -1452,7 +1480,11 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       })
     }
     if (config.launch.useMfgUnlocker) {
-      crashActions.push({ label: t('Turn off built-in MFG-Unlocker'), action: 'disable-mfg-unlocker' })
+      crashActions.push({
+        label: t('Turn off built-in MFG-Unlocker'),
+        action: 'disable-mfg-unlocker',
+        primary: crashActions.length === 0,
+      })
     }
     const int8 = String(config.launch.dlssInt8 ?? 'off').trim().toLowerCase()
     if (
@@ -1463,7 +1495,11 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       crashActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
     }
     if (!config.launch.disableNativeMods) {
-      crashActions.push({ label: t('Turn off native mods'), action: 'disable-native-mods' })
+      crashActions.push({
+        label: t('Turn off native mods'),
+        action: 'disable-native-mods',
+        primary: crashActions.length === 0,
+      })
     }
     if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
       crashActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
@@ -1476,7 +1512,11 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       crashActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
     }
     if (setupChecks.some(c => c.id === 'pagefile' && c.fix)) {
-      crashActions.push({ label: 'Set Pagefile to System Managed', action: 'setup-pagefile' })
+      crashActions.push({
+        label: 'Set Pagefile to System Managed',
+        action: 'setup-pagefile',
+        primary: crashActions.length === 0,
+      })
     }
     if (!config.launch.gpuCrashDiagnostics) {
       crashActions.push({ label: t('Turn on GPU crash details'), action: 'enable-gpu-crash-diagnostics' })
@@ -1697,7 +1737,11 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       })
     }
     if (config.launch.useMfgUnlocker) {
-      vramActions.push({ label: t('Turn off built-in MFG-Unlocker'), action: 'disable-mfg-unlocker' })
+      vramActions.push({
+        label: t('Turn off built-in MFG-Unlocker'),
+        action: 'disable-mfg-unlocker',
+        primary: vramActions.length === 0,
+      })
     }
     if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
       vramActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
