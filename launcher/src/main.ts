@@ -596,6 +596,13 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
         primary: true,
       })
     }
+    if (setupChecks.some(c => c.id === 'shaders' && c.fix)) {
+      shaderActions.push({
+        label: t('Remove foreign shaders'),
+        action: 'setup-shaders',
+        primary: shaderActions.length === 0,
+      })
+    }
     shaderActions.push({
       label: t('Prepare Shaders again'),
       action: 'prepare-again',
@@ -679,18 +686,21 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
   }
   if (/Crash \(0xC0000005 in NVIDIA \/ Frame Gen driver\)/i.test(raw)) {
     const nvidiaFgActions: NoticeAction[] = []
+    if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
+      nvidiaFgActions.push({ label: t('Turn on HAGS'), action: 'setup-hags', primary: true })
+    }
     if (config.launch.useMfgUnlocker) {
       nvidiaFgActions.push({
         label: t('Turn off built-in MFG-Unlocker'),
         action: 'disable-mfg-unlocker',
-        primary: true,
+        primary: nvidiaFgActions.length === 0,
       })
       nvidiaFgActions.push({ label: t('Turn off Frame Generation'), action: 'disable-frame-generation' })
     } else {
       nvidiaFgActions.push({
         label: t('Turn off Frame Generation'),
         action: 'disable-frame-generation',
-        primary: true,
+        primary: nvidiaFgActions.length === 0,
       })
     }
     if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
@@ -894,6 +904,11 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (setupChecks.some(c => c.id === 'pagefile' && c.fix)) {
       crashActions.push({ label: 'Set Pagefile to System Managed', action: 'setup-pagefile' })
     }
+    const pick = !String(config.paths?.gameDir ?? '').trim()
+    crashActions.push({
+      label: t(pick ? 'Choose Folder' : 'Open Game & Paths'),
+      action: pick ? 'notice-pick-game' : 'notice-open-game',
+    })
     crashActions.push({ label: t('Open Mods'), action: 'notice-open-mods' })
     crashActions.push(logs)
     return { text: raw, actions: crashActions }

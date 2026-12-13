@@ -530,12 +530,18 @@ test('startup recovery renders localized notices and opens only the relevant des
   state.setupChecks = [
     { id: 'pagefile', fix: true, detail: 'Pagefile is custom.' },
     { id: 'driver', fix: true, title: 'Driver' },
+    { id: 'shaders', fix: true, title: 'Foreign shaders' },
   ]
   const shaderCrash = state.refineFailureNotice({ message: shaderCrashMessage, startupError: null })
   assert.equal(shaderCrash.actions[0].action, 'setup-pagefile')
   assert.equal(shaderCrash.actions[0].primary, true)
+  assert.ok(shaderCrash.actions.some(a => a.action === 'setup-shaders'))
   assert.ok(shaderCrash.actions.some(a => a.action === 'prepare-again'))
   assert.ok(shaderCrash.actions.some(a => a.action === 'setup-driver'))
+  assert.ok(
+    shaderCrash.actions.findIndex(a => a.action === 'setup-shaders') <
+      shaderCrash.actions.findIndex(a => a.action === 'prepare-again'),
+  )
   assert.ok(
     shaderCrash.actions.findIndex(a => a.action === 'prepare-again') <
       shaderCrash.actions.findIndex(a => a.action === 'setup-driver'),
@@ -544,6 +550,11 @@ test('startup recovery renders localized notices and opens only the relevant des
     shaderCrash.actions.findIndex(a => a.action === 'setup-driver') <
       shaderCrash.actions.findIndex(a => a.action === 'notice-open-setup'),
   )
+  state.setupChecks = [{ id: 'shaders', fix: true, title: 'Foreign shaders' }]
+  const shaderCrashForeign = state.refineFailureNotice({ message: shaderCrashMessage, startupError: null })
+  assert.equal(shaderCrashForeign.actions[0].action, 'setup-shaders')
+  assert.equal(shaderCrashForeign.actions[0].primary, true)
+  assert.ok(shaderCrashForeign.actions.some(a => a.action === 'prepare-again'))
   state.setupChecks = []
   const shaderCrashNoPagefile = state.refineFailureNotice({ message: shaderCrashMessage, startupError: null })
   assert.equal(shaderCrashNoPagefile.actions[0].action, 'prepare-again')
@@ -579,6 +590,19 @@ test('startup recovery renders localized notices and opens only the relevant des
     nvidiaFgDriver.actions.find(a => a.action === 'setup-driver')?.label,
     'Get the latest driver',
   )
+  state.setupChecks = [
+    { id: 'hags', fix: true, title: 'HAGS' },
+    { id: 'driver', fix: true, title: 'Driver' },
+  ]
+  const nvidiaFgHags = state.refineFailureNotice({
+    message:
+      'Crash (0xC0000005 in NVIDIA / Frame Gen driver): Try turning off Built-in MFG-Unlocker or Frame Generation, and update your NVIDIA driver.',
+    startupError: null,
+  })
+  assert.equal(nvidiaFgHags.actions[0].action, 'setup-hags')
+  assert.equal(nvidiaFgHags.actions[0].primary, true)
+  assert.ok(nvidiaFgHags.actions.some(a => a.action === 'disable-mfg-unlocker'))
+  assert.ok(!nvidiaFgHags.actions.find(a => a.action === 'disable-mfg-unlocker')?.primary)
   state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
   const heapPagefile = state.refineFailureNotice({
     message: 'Heap corruption (0xC0000374): overlays or Frame Generation can corrupt the process heap.',
@@ -602,23 +626,42 @@ test('startup recovery renders localized notices and opens only the relevant des
   assert.ok(heapOverlays.actions.some(a => a.action === 'open-logs'))
   assert.ok(heapOverlays.actions.some(a => a.action === 'notice-open-setup'))
   state.setupChecks = [{ id: 'pagefile', fix: true, detail: 'Pagefile is custom.' }]
+  state.config.paths.gameDir = 'F:/Game'
   const gameCodePagefile = state.refineFailureNotice({
     message: 'Crash (0xC0000005 inside game code): restore unmodified .rpf files.',
     startupError: null,
   })
   assert.ok(gameCodePagefile.actions.some(a => a.action === 'disable-native-mods'))
   assert.ok(gameCodePagefile.actions.some(a => a.action === 'setup-pagefile'))
+  assert.ok(gameCodePagefile.actions.some(a => a.action === 'notice-open-game'))
   assert.ok(gameCodePagefile.actions.some(a => a.action === 'notice-open-mods'))
   assert.ok(
     gameCodePagefile.actions.findIndex(a => a.action === 'setup-pagefile') <
+      gameCodePagefile.actions.findIndex(a => a.action === 'notice-open-game'),
+  )
+  assert.ok(
+    gameCodePagefile.actions.findIndex(a => a.action === 'notice-open-game') <
       gameCodePagefile.actions.findIndex(a => a.action === 'notice-open-mods'),
   )
+  state.config.paths.gameDir = ''
+  const gameCodePick = state.refineFailureNotice({
+    message: 'Crash (0xC0000005 inside game code): restore unmodified .rpf files.',
+    startupError: null,
+  })
+  assert.ok(gameCodePick.actions.some(a => a.action === 'notice-pick-game'))
+  assert.ok(!gameCodePick.actions.some(a => a.action === 'notice-open-game'))
+  assert.ok(
+    gameCodePick.actions.findIndex(a => a.action === 'notice-pick-game') <
+      gameCodePick.actions.findIndex(a => a.action === 'notice-open-mods'),
+  )
+  state.config.paths.gameDir = 'F:/Game'
   state.config.launch.disableNativeMods = true
   const rpfRestore = state.refineFailureNotice({
     message: 'Check that your Windows pagefile is System Managed and restore unmodified .rpf files.',
     startupError: null,
   })
   assert.ok(rpfRestore.actions.some(a => a.action === 'notice-open-mods'))
+  assert.ok(rpfRestore.actions.some(a => a.action === 'notice-open-game'))
   assert.ok(rpfRestore.actions.some(a => a.action === 'setup-pagefile'))
   assert.ok(!rpfRestore.actions.some(a => a.action === 'disable-native-mods'))
   state.config.launch.disableNativeMods = false
