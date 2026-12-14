@@ -1076,6 +1076,13 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   font-weight: 500;
 }
 
+.shader-drawer-tip {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--fg-muted);
+}
+
 .shader-pct {
   font-family: var(--font-display);
   font-size: 18px;

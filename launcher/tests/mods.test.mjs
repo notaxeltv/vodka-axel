@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import test from 'node:test'
 import { LAUNCHER_LANGUAGES, setLanguage, t } from '../src/i18n.ts'
-import { runtimePlan, vendor } from '../src/runtimePlan.ts'
+import { needsMfgUnlocker, runtimePlan, vendor } from '../src/runtimePlan.ts'
 
 registerHooks({
   resolve(specifier, context, next) {
@@ -61,13 +61,37 @@ const packages = ['agility', 'sdl', 'dlss', 'dlss-int8', 'dlss-rr', 'streamline'
   .map(id => ({ id, status: 'Verified' }))
 const settings = { upscaler: 'default', generator: 'default', generation: 'off', int8: false, rr: 'off', unlocker: false }
 test('only recommend packages needed by the selected GPU and features', () => {
-  const plan = (vendorId, overrides) => runtimePlan(packages, { vendorId }, { ...settings, ...overrides }).recommended.map(p => p.id)
+  const plan = (gpu, overrides) => runtimePlan(packages, typeof gpu === 'number' ? { vendorId: gpu } : gpu, { ...settings, ...overrides }).recommended.map(p => p.id)
   assert.deepEqual(plan(0x1002), ['agility', 'sdl', 'fsr'])
   assert.deepEqual(plan(0x1002, { upscaler: 'dlss', generator: 'dlss', generation: '2x', unlocker: true }), ['agility', 'sdl', 'fsr'])
   assert.deepEqual(plan(0x8086, { upscaler: 'xess' }), ['agility', 'sdl', 'xess'])
   assert.deepEqual(plan(0x10de, { upscaler: 'off' }), ['agility', 'sdl'])
   assert.deepEqual(plan(0x10de, { rr: 'on', int8: true, generation: '3x', unlocker: true }),
     ['agility', 'sdl', 'dlss', 'dlss-int8', 'dlss-rr', 'streamline', 'mfg'])
+  assert.deepEqual(
+    plan({ vendorId: 0x10de, gpu: 'NVIDIA GeForce RTX 5070 Ti' }, { generation: '2x', unlocker: true }),
+    ['agility', 'sdl', 'dlss', 'streamline'],
+  )
+  assert.deepEqual(
+    plan({ vendorId: 0x10de, gpu: 'NVIDIA GeForce RTX 50 Laptop GPU' }, { generation: '2x', unlocker: true }),
+    ['agility', 'sdl', 'dlss', 'streamline'],
+  )
+  assert.deepEqual(
+    plan({ vendorId: 0x10de, gpu: 'GeForce RTX 50' }, { generation: '2x', unlocker: true }),
+    ['agility', 'sdl', 'dlss', 'streamline'],
+  )
+  assert.deepEqual(
+    plan({ vendorId: 0x10de, gpu: 'GeForce RTX 4090' }, { generation: '2x', unlocker: true }),
+    ['agility', 'sdl', 'dlss', 'streamline', 'mfg'],
+  )
+  assert.equal(needsMfgUnlocker({ vendorId: 0x10de, gpu: 'NVIDIA GeForce RTX 5070 Ti' }), false)
+  assert.equal(needsMfgUnlocker({ vendorId: 0x10de, gpu: 'NVIDIA GeForce RTX 50 Laptop GPU' }), false)
+  assert.equal(needsMfgUnlocker({ vendorId: 0x10de, gpu: 'GeForce RTX 50' }), false)
+  assert.equal(needsMfgUnlocker({ vendorId: 0x10de, gpu: 'GeForce RTX 5090' }), false)
+  assert.equal(needsMfgUnlocker({ vendorId: 0x10de, gpu: 'GeForce RTX 4090' }), true)
+  assert.equal(needsMfgUnlocker({ vendorId: 0x10de, gpu: 'GeForce GTX 1080' }), true)
+  assert.equal(needsMfgUnlocker({ vendorId: 0x1002, gpu: 'Radeon RX 7900 XTX' }), false)
+  assert.equal(needsMfgUnlocker(), false)
   assert.equal(vendor({ vendorId: 0x1002, gpu: 'NVIDIA' }), 'amd')
   assert.equal(vendor({ gpu: 'Intel Arc' }), 'intel')
   assert.equal(vendor(), 'unknown')

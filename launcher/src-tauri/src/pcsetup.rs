@@ -58,18 +58,191 @@ impl Check {
 }
 
 /// Recommended console profile and texture detail for a card with
-/// `vram_gb` GB: Series S up to 10 GB, textures two levels down up to 6 GB
-/// (suggested, never forced: the Setup tab applies it on request).
+/// `vram_gb` GB: Series S below 10 GB, Series X from 10 GB, textures two
+/// levels down up to 6 GB (suggested, never forced: the Setup tab applies it
+/// on request).
 pub fn recommended_preset(vram_gb: f64) -> Option<(&'static str, &'static str)> {
     if vram_gb <= 0.0 {
         None
     } else if vram_gb < 7.0 {
         Some(("series-s", "2 levels down"))
-    } else if vram_gb < 11.0 {
+    } else if vram_gb < 10.0 {
         Some(("series-s", "default"))
     } else {
-        None
+        Some(("series-x", "default"))
     }
+}
+
+/// ~10–14 GB desktop cards (e.g. RTX 3080 12 GB). Mirrors frontend `isMidVramDesktop`.
+pub fn is_mid_vram_desktop(vram_gb: f64) -> bool {
+    vram_gb >= 10.0 && vram_gb < 14.0
+}
+
+/// RTX 50 has native DLSS Multi Frame Generation; the legacy unlocker is not needed.
+pub fn needs_mfg_unlocker(vendor: u32, gpu_name: &str) -> bool {
+    if vendor != 0x10de {
+        return false;
+    }
+    let lower = gpu_name.to_ascii_lowercase();
+    if lower.contains("rtx 50") || lower.contains("rtx50") {
+        return false;
+    }
+    // Digits after "rtx" that start with 5 (RTX 5090, RTX50, etc.).
+    if let Some(after) = lower.split("rtx").nth(1) {
+        let digits: String = after
+            .chars()
+            .skip_while(|c| !c.is_ascii_digit())
+            .take_while(|c| c.is_ascii_digit())
+            .collect();
+        if digits.starts_with('5') {
+            return false;
+        }
+    }
+    true
+}
+
+/// NVIDIA: no FSR/XeSS; Intel: no DLSS/FSR and FG generator XeSS; else: no DLSS upscaler /
+/// DLSS generator while Frame Generation is on. Mirrors frontend `graphicsStackFamilyDrift`.
+pub fn stack_family_matches(
+    vendor: u32,
+    upscaler: &str,
+    frame_generation: &str,
+    frame_generator: &str,
+) -> bool {
+    let up = upscaler.trim().to_ascii_lowercase();
+    let generator = frame_generator.trim().to_ascii_lowercase();
+    let fg = frame_generation.trim().to_ascii_lowercase();
+    let fg_on = !fg.is_empty() && fg != "off" && fg != "default";
+
+    match vendor {
+        0x10de => {
+            if up == "fsr" || up == "xess" {
+                return false;
+            }
+            if fg_on && generator != "dlss" && generator != "default" {
+                return false;
+            }
+            true
+        }
+        0x8086 => {
+            if up == "dlss" || up == "fsr" {
+                return false;
+            }
+            if fg_on && generator != "xess" && generator != "default" {
+                return false;
+            }
+            true
+        }
+        _ => {
+            if up == "dlss" {
+                return false;
+            }
+            if fg_on && generator == "dlss" {
+                return false;
+            }
+            true
+        }
+    }
+}
+
+pub fn preset_matches(
+    want_console: &str,
+    want_texture: &str,
+    console: &str,
+    texture: &str,
+    vram_gb: f64,
+    upscaler: &str,
+    upscaler_mode: &str,
+    frame_generation: &str,
+    prepare_mode: &str,
+    lazy_pipelines: bool,
+    frame_generator: &str,
+    vendor: u32,
+    gpu_name: &str,
+    logical_cores: usize,
+    subrender_workers: u8,
+    use_mfg_unlocker: bool,
+    reflex: &str,
+    resolution: &str,
+    ray_reconstruction: &str,
+    dlss_int8: &str,
+    async_compute: bool,
+) -> bool {
+    if console != want_console {
+        return false;
+    }
+    if want_texture != "default" && texture != want_texture {
+        return false;
+    }
+    if prepare_mode != "full" {
+        return false;
+    }
+    if lazy_pipelines {
+        return false;
+    }
+    if want_console == "series-x" && vram_gb > 0.0 && vram_gb < 14.0 {
+        let up = upscaler.trim().to_ascii_lowercase();
+        if up != "off"
+            && !upscaler_mode.trim().is_empty()
+            && upscaler_mode.trim().eq_ignore_ascii_case("native")
+        {
+            return false;
+        }
+        let fg = frame_generation.trim().to_ascii_lowercase();
+        if fg == "3x" || fg == "4x" {
+            return false;
+        }
+    }
+    // Mid-VRAM Series X at 4K — prefer 1440p (mirrors frontend midVramSeriesX4kRisky).
+    if want_console == "series-x" && is_mid_vram_desktop(vram_gb) {
+        let res = resolution.trim();
+        if res == "3840x2160" || res == "3840x2400" {
+            return false;
+        }
+    }
+    if logical_cores >= 16 && subrender_workers < 8 {
+        return false;
+    }
+    // MFG-Unlocker: mid-VRAM On is a mismatch (do not require On); else match needs_mfg_unlocker.
+    if vendor == 0x10de {
+        if is_mid_vram_desktop(vram_gb) {
+            if use_mfg_unlocker {
+                return false;
+            }
+        } else if needs_mfg_unlocker(vendor, gpu_name) != use_mfg_unlocker {
+            return false;
+        }
+    }
+    // Mid-VRAM NVIDIA: Ray Reconstruction On and INT8+FG are risky (mirrors frontend).
+    if vendor == 0x10de && is_mid_vram_desktop(vram_gb) {
+        if ray_reconstruction.trim().eq_ignore_ascii_case("on") {
+            return false;
+        }
+        let int8 = dlss_int8.trim().to_ascii_lowercase();
+        let fg = frame_generation.trim().to_ascii_lowercase();
+        let fg_on = !fg.is_empty() && fg != "off" && fg != "default" && fg != "0";
+        if fg_on && !int8.is_empty() && int8 != "off" {
+            return false;
+        }
+    }
+    // Mid-VRAM + Async Compute On — Prefer Off (mirrors frontend midVramAsyncComputeRisky).
+    if is_mid_vram_desktop(vram_gb) && async_compute {
+        return false;
+    }
+    // Mid-VRAM NVIDIA needs the full Quality + 2× + Reflex stack (mirrors frontend).
+    if vendor == 0x10de && is_mid_vram_desktop(vram_gb) {
+        let up = upscaler.trim().to_ascii_lowercase();
+        let mode = upscaler_mode.trim().to_ascii_lowercase();
+        let fg = frame_generation.trim().to_ascii_lowercase();
+        let generator = frame_generator.trim().to_ascii_lowercase();
+        let reflex = reflex.trim().to_ascii_lowercase();
+        if up != "dlss" || mode != "quality" || fg != "2x" || generator != "dlss" || reflex != "on" {
+            return false;
+        }
+    } else if !stack_family_matches(vendor, upscaler, frame_generation, frame_generator) {
+        return false;
+    }
+    true
 }
 
 // ---------------------------------------------------------------------------
@@ -142,6 +315,7 @@ struct Facts {
     /// Hardware (non-software) adapters.
     adapters: usize,
     ram_gb: f64,
+    logical_cores: usize,
 }
 
 #[cfg(windows)]
@@ -194,12 +368,15 @@ fn facts() -> Facts {
             facts.ram_gb = memory.ullTotalPhys as f64 / (1u64 << 30) as f64;
         }
     }
+    facts.logical_cores = std::thread::available_parallelism().map_or(1, usize::from);
     facts
 }
 
 #[cfg(not(windows))]
 fn facts() -> Facts {
-    Facts::default()
+    let mut facts = Facts::default();
+    facts.logical_cores = std::thread::available_parallelism().map_or(1, usize::from);
+    facts
 }
 
 /// NVIDIA's version from the user-mode driver version `a.b.c.d` (e.g.
@@ -329,13 +506,14 @@ fn check_pagefile(facts: &Facts) -> Check {
                 && free < 20.0
             {
                 Check::new(
-                    "pagefile",
+                    "pagefile-space",
                     title,
                     Status::Warn,
                     format!(
                         "System managed, but only {free:.1} GB free on {drive} — Windows needs ~20 GB free to grow the pagefile or the game can crash with os error 1455."
                     ),
                 )
+                .fix("Open Storage settings", false, false)
             } else {
                 Check::new("pagefile", title, Status::Ok, "System managed: Windows grows it when the game needs more memory.")
             }
@@ -365,6 +543,17 @@ fn check_gpu(facts: &Facts) -> Check {
     if facts.gpu.is_empty() {
         return Check::new("gpu", title, Status::Info, "Could not be read.");
     }
+    if facts.vram_gb <= 0.0 {
+        return Check::new(
+            "gpu",
+            title,
+            Status::Warn,
+            format!(
+                "{} · VRAM unknown (DXGI reported 0 GB). Series profile recommendations need a real VRAM reading.",
+                facts.gpu
+            ),
+        );
+    }
     let vram = format!("{} · {:.0} GB VRAM", facts.gpu, facts.vram_gb);
     match facts.vendor {
         0x10de => Check::new("gpu", title, Status::Ok, vram),
@@ -390,11 +579,61 @@ fn check_driver(facts: &Facts) -> Option<Check> {
     })
 }
 
-fn check_preset(facts: &Facts, console: &str, texture: &str) -> Option<Check> {
+fn check_preset(
+    facts: &Facts,
+    console: &str,
+    texture: &str,
+    upscaler: &str,
+    upscaler_mode: &str,
+    frame_generation: &str,
+    prepare_mode: &str,
+    lazy_pipelines: bool,
+    frame_generator: &str,
+    subrender_workers: u8,
+    use_mfg_unlocker: bool,
+    reflex: &str,
+    resolution: &str,
+    ray_reconstruction: &str,
+    dlss_int8: &str,
+    async_compute: bool,
+) -> Option<Check> {
     let (want_console, want_texture) = recommended_preset(facts.vram_gb)?;
     let title = "Settings for your VRAM";
-    let ok = console == want_console && (want_texture == "default" || texture == want_texture);
-    let wanted = if want_texture == "default" {
+    let ok = preset_matches(
+        want_console,
+        want_texture,
+        console,
+        texture,
+        facts.vram_gb,
+        upscaler,
+        upscaler_mode,
+        frame_generation,
+        prepare_mode,
+        lazy_pipelines,
+        frame_generator,
+        facts.vendor,
+        &facts.gpu,
+        facts.logical_cores,
+        subrender_workers,
+        use_mfg_unlocker,
+        reflex,
+        resolution,
+        ray_reconstruction,
+        dlss_int8,
+        async_compute,
+    );
+    let wanted = if want_console == "series-x" {
+        match facts.vendor {
+            0x10de if is_mid_vram_desktop(facts.vram_gb) => {
+                "Series X with DLSS Quality + FG 2× + Reflex · 1440p · MFG/RR/INT8/async Off".to_owned()
+            }
+            0x10de => "Series X with DLSS Quality (avoid Native/DLAA on 12 GB cards; keep Frame Generation at 2×)"
+                .to_owned(),
+            0x8086 => "Series X with XeSS Quality (avoid Native on 12 GB cards; keep Frame Generation at 2×)"
+                .to_owned(),
+            _ => "Series X with FSR Quality (avoid Native on 12 GB cards; keep Frame Generation at 2×)".to_owned(),
+        }
+    } else if want_texture == "default" {
         "Series S".to_owned()
     } else {
         "Series S and Texture Detail −2 levels (fixes textures staying black or blurry on 6 GB cards)".to_owned()
@@ -413,9 +652,10 @@ fn check_nvprofile(facts: &Facts, exe: &Path, root: &Path) -> Option<Check> {
     }
     let title = "NVIDIA shader cache profile";
     let code = command(exe).current_dir(root).arg("nvprofile").status().ok()?.code();
+    // nvprofile only ORs bit 0x40000000 (#1486); it does not select a 2 GB / 512 MB heap size.
     Some(match code {
-        Some(0) => Check::new("nvprofile", title, Status::Ok, "The driver's shader heap is raised for vodka.exe (fewer 0x887A0005 device resets)."),
-        Some(2) => Check::new("nvprofile", title, Status::Warn, "The driver's shader heap is at its default 512 MB: 8 GB cards can hit 0x887A0005 device resets.")
+        Some(0) => Check::new("nvprofile", title, Status::Ok, "The NVIDIA shader-heap profile bit is set for vodka.exe (fewer 0x887A0005 device resets)."),
+        Some(2) => Check::new("nvprofile", title, Status::Warn, "The NVIDIA shader-heap profile bit is not set for vodka.exe: 8–12 GB cards can hit 0x887A0005 device resets.")
             .fix("Apply NVIDIA profile", true, false),
         _ => Check::new("nvprofile", title, Status::Info, "Could not be checked."),
     })
@@ -576,6 +816,75 @@ fn hags_check(mode: Option<u32>) -> Check {
         Some(1) => Check::new("hags", title, Status::Warn, "Off: DLSS Frame Generation cannot run without it.").fix("Turn on", true, true),
         // A missing override, an unknown mode or a failed read cannot establish Off (#269).
         _ => Check::new("hags", title, Status::Info, "Could not be checked."),
+    }
+}
+
+/// `reg query` prints service Start as hex (`0x4`) or decimal (`2`).
+fn parse_service_start(raw: &str) -> Option<u32> {
+    let raw = raw.trim();
+    if let Some(hex) = raw.strip_prefix("0x").or_else(|| raw.strip_prefix("0X")) {
+        u32::from_str_radix(hex, 16).ok()
+    } else {
+        raw.parse().ok()
+    }
+}
+
+#[cfg(windows)]
+fn mmcss_start() -> Option<u32> {
+    parse_service_start(&reg_value(r"HKLM\SYSTEM\CurrentControlSet\Services\MMCSS", "Start")?)
+}
+
+#[cfg(windows)]
+fn mmcss_running() -> Option<bool> {
+    let text = run("sc.exe", &["query", "MMCSS"])?;
+    if text.contains("RUNNING") {
+        Some(true)
+    } else if text.contains("STOPPED") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+fn mmcss_check(start: Option<u32>, running: Option<bool>) -> Check {
+    let title = "MMCSS audio service";
+    if start == Some(4) {
+        return Check::new(
+            "mmcss",
+            title,
+            Status::Bad,
+            "Disabled. Windows MMCSS cannot boost the mixer — audio crackle is likely.",
+        )
+        .fix("Start MMCSS", true, false);
+    }
+    if running == Some(false) {
+        return Check::new(
+            "mmcss",
+            title,
+            Status::Warn,
+            "Stopped. Start it so the mixer can use Pro Audio priority.",
+        )
+        .fix("Start MMCSS", true, false);
+    }
+    if matches!(start, Some(2) | Some(3)) && running == Some(true) {
+        return Check::new(
+            "mmcss",
+            title,
+            Status::Ok,
+            "Running. The mixer can use Windows Pro Audio priority (less crackle).",
+        );
+    }
+    Check::new("mmcss", title, Status::Info, "Could not be checked.")
+}
+
+fn check_mmcss() -> Option<Check> {
+    #[cfg(windows)]
+    {
+        Some(mmcss_check(mmcss_start(), mmcss_running()))
+    }
+    #[cfg(not(windows))]
+    {
+        None
     }
 }
 
@@ -760,8 +1069,25 @@ const REMAPPERS: &[(&str, &str)] = &[
     ("x360ce.exe", "x360ce"),
     ("joytokey.exe", "JoyToKey"),
     ("antimicrox.exe", "AntiMicroX"),
+    ("betterjoy.exe", "BetterJoy"),
+    ("betterjoyforcemu.exe", "BetterJoy"),
 ];
-const OVERLAYS: &[(&str, &str)] = &[("rtss.exe", "RivaTuner Statistics Server"), ("msiafterburner.exe", "MSI Afterburner")];
+const OVERLAYS: &[(&str, &str)] = &[
+    ("rtss.exe", "RivaTuner Statistics Server"),
+    ("msiafterburner.exe", "MSI Afterburner"),
+    ("discord.exe", "Discord"),
+    ("discordptb.exe", "Discord"),
+    ("discordcanary.exe", "Discord"),
+    ("nvidia overlay.exe", "NVIDIA Overlay"),
+    ("nvidia share.exe", "GeForce Experience"),
+    ("gameoverlayui.exe", "Steam Overlay"),
+    ("gameoverlayui64.exe", "Steam Overlay"),
+    ("overwolf.exe", "Overwolf"),
+    ("gamebar.exe", "Xbox Game Bar"),
+    ("xboxgamebar.exe", "Xbox Game Bar"),
+    ("obs64.exe", "OBS"),
+    ("obs32.exe", "OBS"),
+];
 
 fn running(list: &[(&str, &'static str)], procs: &[String]) -> Vec<&'static str> {
     let mut found: Vec<&'static str> = list.iter().filter(|(exe, _)| procs.iter().any(|p| p == exe)).map(|(_, n)| *n).collect();
@@ -836,17 +1162,52 @@ fn check_memory(facts: &Facts, cache_dir: &Path) -> Check {
             notes.push(format!("{free:.0} GB free on the shader cache drive."));
         }
     }
+    if facts.ram_gb >= 28.0 && facts.logical_cores >= 16 {
+        notes.push(format!(
+            "{logical} threads / {ram:.0} GB RAM: keep ~16 GB pagefile (~36 GB commit) for Prepare — close browsers and leave the pagefile System Managed.",
+            logical = facts.logical_cores,
+            ram = facts.ram_gb
+        ));
+    }
     Check::new("memory", title, status, notes.join(" "))
 }
 
 /// Every check, for the launcher's config and the settings it read.
-pub fn run_checks(config: &Config, root: &Path, console: &str, texture: &str) -> Vec<Check> {
+pub fn run_checks(
+    config: &Config,
+    root: &Path,
+    console: &str,
+    texture: &str,
+    upscaler: &str,
+    upscaler_mode: &str,
+    frame_generation: &str,
+    frame_generator: &str,
+    reflex: &str,
+    ray_reconstruction: &str,
+) -> Vec<Check> {
     let facts = facts();
     let procs = processes();
     let exe = &config.paths.larp_exe;
     let mut checks = vec![check_gpu(&facts)];
     checks.extend(check_driver(&facts));
-    checks.extend(check_preset(&facts, console, texture));
+    checks.extend(check_preset(
+        &facts,
+        console,
+        texture,
+        upscaler,
+        upscaler_mode,
+        frame_generation,
+        &config.launch.prepare_mode,
+        config.launch.lazy_pipelines,
+        frame_generator,
+        config.launch.subrender_workers,
+        config.launch.use_mfg_unlocker,
+        reflex,
+        &config.launch.resolution,
+        ray_reconstruction,
+        &config.launch.dlss_int8,
+        config.launch.async_compute,
+    ));
     checks.push(check_pagefile(&facts));
     if let Some(reason) = crate::cpu::incompatibility(exe) {
         checks.push(Check::new("cpu", "CPU", Status::Bad, reason));
@@ -855,6 +1216,7 @@ pub fn run_checks(config: &Config, root: &Path, console: &str, texture: &str) ->
     }
     checks.extend(check_gpu_preference(&facts, exe));
     checks.extend(check_hags(&facts));
+    checks.extend(check_mmcss());
     checks.push(check_game_files(&config.paths.game_dir));
     checks.push(check_shader_replace(config, root));
     checks.push(check_controllers(&procs));
@@ -874,11 +1236,26 @@ pub fn apply(id: &str, config: &Config, root: &Path) -> Result<String> {
             ))?;
             Ok("Pagefile set to System Managed. Restart Windows to apply it.".into())
         }
+        "pagefile-space" => {
+            let explorer = std::env::var_os("WINDIR")
+                .map(PathBuf::from)
+                .context("The Windows folder could not be located")?
+                .join("explorer.exe");
+            command(explorer)
+                .arg("ms-settings:storagesense")
+                .spawn()
+                .context("Opening Storage settings")?;
+            Ok("Opened Storage settings — free at least 20 GB on the pagefile drive.".into())
+        }
         "hags" => {
             elevated_powershell(
                 "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers' -Name HwSchMode -Type DWord -Value 2",
             )?;
             Ok("Hardware-accelerated GPU scheduling turned on. Restart Windows to apply it.".into())
+        }
+        "mmcss" => {
+            elevated_powershell("Set-Service MMCSS -StartupType Automatic; Start-Service MMCSS")?;
+            Ok("MMCSS set to Automatic and started.".into())
         }
         "nvprofile" => {
             if let Some(reason) = crate::cpu::incompatibility(exe) {
@@ -1032,9 +1409,234 @@ mod tests {
     fn presets_follow_vram() {
         assert_eq!(recommended_preset(5.9), Some(("series-s", "2 levels down")));
         assert_eq!(recommended_preset(8.0), Some(("series-s", "default")));
-        assert_eq!(recommended_preset(10.0), Some(("series-s", "default")));
-        assert_eq!(recommended_preset(12.0), None);
+        assert_eq!(recommended_preset(9.0), Some(("series-s", "default")));
+        assert_eq!(recommended_preset(10.0), Some(("series-x", "default")));
+        assert_eq!(recommended_preset(12.0), Some(("series-x", "default")));
+        assert_eq!(recommended_preset(16.0), Some(("series-x", "default")));
         assert_eq!(recommended_preset(0.0), None);
+    }
+
+    /// NVIDIA RTX 40 defaults that satisfy family / workers / MFG so existing tests stay focused.
+    /// Mid-VRAM prefers MFG Off; high-VRAM still requires On for non-50-series.
+    fn nvidia_match(
+        want_console: &str,
+        want_texture: &str,
+        console: &str,
+        texture: &str,
+        vram_gb: f64,
+        upscaler: &str,
+        upscaler_mode: &str,
+        frame_generation: &str,
+        prepare_mode: &str,
+        lazy_pipelines: bool,
+    ) -> bool {
+        let use_mfg = !is_mid_vram_desktop(vram_gb);
+        preset_matches(
+            want_console,
+            want_texture,
+            console,
+            texture,
+            vram_gb,
+            upscaler,
+            upscaler_mode,
+            frame_generation,
+            prepare_mode,
+            lazy_pipelines,
+            "dlss",
+            0x10de,
+            "GeForce RTX 4090",
+            8,
+            8,
+            use_mfg,
+            "on",
+            "2560x1440",
+            "off",
+            "off",
+            false,
+        )
+    }
+
+    #[test]
+    fn series_x_native_mismatches_on_12gb() {
+        assert!(nvidia_match(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false
+        ));
+        assert!(!nvidia_match(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "native", "", "full", false
+        ));
+        assert!(!nvidia_match(
+            "series-x", "default", "series-x", "default", 12.0, "fsr", "native", "2x", "full", false
+        ));
+        // Mid-VRAM NVIDIA requires the full DLSS Quality stack — upscaler Off fails.
+        assert!(!nvidia_match(
+            "series-x", "default", "series-x", "default", 12.0, "off", "native", "2x", "full", false
+        ));
+        assert!(!nvidia_match(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "", "2x", "full", false
+        ));
+        assert!(nvidia_match(
+            "series-x", "default", "series-x", "default", 16.0, "dlss", "native", "2x", "full", false
+        ));
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, false, "off", "2560x1440", "off", "off", false
+        ));
+    }
+
+    #[test]
+    fn series_x_4k_mismatches_on_mid_vram() {
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "3840x2160", "off", "off", false
+        ));
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "3840x2400", "off", "off", false
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "2560x1440", "off", "off", false
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 16.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, true, "on", "3840x2160", "off", "off", false
+        ));
+    }
+
+    #[test]
+    fn series_x_high_fg_mismatches_on_12gb() {
+        assert!(!nvidia_match(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "3x", "full", false
+        ));
+        assert!(!nvidia_match(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "4x", "full", false
+        ));
+        assert!(nvidia_match(
+            "series-x", "default", "series-x", "default", 16.0, "dlss", "quality", "4x", "full", false
+        ));
+    }
+
+    #[test]
+    fn prepare_and_lazy_must_match_recommendation() {
+        assert!(!nvidia_match(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "fast", false
+        ));
+        assert!(!nvidia_match(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", true
+        ));
+        assert!(nvidia_match(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false
+        ));
+    }
+
+    #[test]
+    fn workers_mfg_and_family_must_match() {
+        assert!(!needs_mfg_unlocker(0x1002, "Radeon RX 7900 XTX"));
+        assert!(needs_mfg_unlocker(0x10de, "GeForce RTX 4090"));
+        assert!(!needs_mfg_unlocker(0x10de, "GeForce RTX 5090"));
+        assert!(!needs_mfg_unlocker(0x10de, "NVIDIA GeForce RTX 5070 Ti"));
+        assert!(!needs_mfg_unlocker(0x10de, "GeForce RTX 50"));
+        assert!(!needs_mfg_unlocker(0x10de, "GeForce RTX50"));
+
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 4090", 16, 4, false, "on", "2560x1440", "off", "off", false
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 4090", 16, 8, false, "on", "2560x1440", "off", "off", false
+        ));
+
+        // Mid-VRAM: MFG Off is OK (do not require On); MFG On mismatches.
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, false, "on", "2560x1440", "off", "off", false
+        ));
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, true, "on", "2560x1440", "off", "off", false
+        ));
+        // High-VRAM: still require On for non-50-series.
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 16.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, false, "on", "2560x1440", "off", "off", false
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 5090", 8, 8, false, "on", "2560x1440", "off", "off", false
+        ));
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 5090", 8, 8, true, "on", "2560x1440", "off", "off", false
+        ));
+
+        assert!(!stack_family_matches(0x10de, "fsr", "2x", "fsr"));
+        assert!(!stack_family_matches(0x10de, "xess", "off", "dlss"));
+        assert!(stack_family_matches(0x10de, "dlss", "2x", "dlss"));
+        assert!(!stack_family_matches(0x8086, "dlss", "2x", "dlss"));
+        assert!(!stack_family_matches(0x8086, "fsr", "2x", "fsr"));
+        assert!(stack_family_matches(0x8086, "xess", "2x", "xess"));
+        assert!(!stack_family_matches(0x1002, "dlss", "2x", "dlss"));
+        assert!(stack_family_matches(0x1002, "fsr", "2x", "fsr"));
+
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "fsr", "quality", "2x", "full", false,
+            "fsr", 0x10de, "GeForce RTX 4090", 8, 8, false, "on", "2560x1440", "off", "off", false
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "xess", "quality", "2x", "full", false,
+            "xess", 0x8086, "Intel Arc A770", 8, 8, false, "on", "2560x1440", "off", "off", false
+        ));
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "fsr", "quality", "2x", "full", false,
+            "fsr", 0x8086, "Intel Arc A770", 8, 8, false, "on", "2560x1440", "off", "off", false
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "fsr", "quality", "2x", "full", false,
+            "fsr", 0x1002, "Radeon RX 7900 XTX", 8, 8, true, "on", "2560x1440", "off", "off", false
+        ));
+    }
+
+    #[test]
+    fn mid_vram_rr_and_int8_mismatch() {
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "2560x1440", "on", "off", false,
+        ));
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "2560x1440", "off", "m-perf", false,
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "2560x1440", "off", "off", false,
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 16.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, true, "on", "2560x1440", "on", "m-perf", true,
+        ));
+    }
+
+    #[test]
+    fn mid_vram_async_compute_mismatch() {
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "2560x1440", "off", "off", true,
+        ));
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 3080", 8, 8, false, "on", "2560x1440", "off", "off", false,
+        ));
+        // High-VRAM may keep Async Compute On.
+        assert!(preset_matches(
+            "series-x", "default", "series-x", "default", 16.0, "dlss", "quality", "2x", "full", false,
+            "dlss", 0x10de, "GeForce RTX 4090", 8, 8, true, "on", "2560x1440", "off", "off", true,
+        ));
+        // Mid-VRAM AMD/Intel also mismatch with Async On.
+        assert!(!preset_matches(
+            "series-x", "default", "series-x", "default", 12.0, "fsr", "quality", "2x", "full", false,
+            "fsr", 0x1002, "Radeon RX 7900 XTX", 8, 8, false, "on", "2560x1440", "off", "off", true,
+        ));
     }
 
     #[test]
@@ -1116,6 +1718,28 @@ mod tests {
             assert_eq!((unknown.status, unknown.fix), (Status::Info, None));
             assert!(!unknown.admin && !unknown.reboot);
         }
+    }
+
+    #[test]
+    fn mmcss_offers_a_fix_when_disabled_or_stopped() {
+        assert_eq!(parse_service_start("0x4"), Some(4));
+        assert_eq!(parse_service_start("2"), Some(2));
+        assert_eq!(parse_service_start(" 0x2 "), Some(2));
+        let disabled = mmcss_check(Some(4), Some(false));
+        assert_eq!(disabled.status, Status::Bad);
+        assert_eq!(disabled.fix, Some("Start MMCSS"));
+        assert!(disabled.admin && !disabled.reboot);
+        assert_eq!(disabled.title, "MMCSS audio service");
+        let stopped = mmcss_check(Some(2), Some(false));
+        assert_eq!((stopped.status, stopped.fix), (Status::Warn, Some("Start MMCSS")));
+        assert!(stopped.admin && !stopped.reboot);
+        let auto = mmcss_check(Some(2), Some(true));
+        assert_eq!((auto.status, auto.fix), (Status::Ok, None));
+        let manual = mmcss_check(Some(3), Some(true));
+        assert_eq!((manual.status, manual.fix), (Status::Ok, None));
+        let unknown = mmcss_check(None, None);
+        assert_eq!((unknown.status, unknown.fix), (Status::Info, None));
+        assert!(!unknown.admin && !unknown.reboot);
     }
 
     #[test]

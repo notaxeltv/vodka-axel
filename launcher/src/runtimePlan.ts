@@ -13,6 +13,14 @@ export function vendor(gpu?: Hardware): 'nvidia' | 'amd' | 'intel' | 'unknown' {
   return 'unknown'
 }
 
+/** RTX 50 has native DLSS Multi Frame Generation; the legacy unlocker is not needed (#1263). */
+export function needsMfgUnlocker(gpu?: Hardware): boolean {
+  if (vendor(gpu) !== 'nvidia') return false
+  const name = gpu?.gpu ?? ''
+  if (/\brtx\s*50\d{0,2}\b/i.test(name)) return false
+  return true
+}
+
 interface Selection {
   upscaler: string
   generator: string
@@ -40,7 +48,7 @@ export function runtimePlan(packages: Package[], gpu: Hardware | undefined, sele
     wanted.add(fg)
     if (fg === 'dlss') {
       wanted.add('streamline')
-      if (selected.unlocker) wanted.add('mfg')
+      if (selected.unlocker && needsMfgUnlocker(gpu)) wanted.add('mfg')
     }
   }
   const recommended = packages.filter(pkg => wanted.has(pkg.id))

@@ -67,13 +67,17 @@ pub struct Runner {
 }
 
 pub fn command(path: impl AsRef<std::ffi::OsStr>) -> Command {
-    let mut command = Command::new(path);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
+        let mut command = Command::new(path);
         command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        command
     }
-    command
+    #[cfg(not(windows))]
+    {
+        Command::new(path)
+    }
 }
 
 fn ps_single_quote(text: &str) -> String {
@@ -342,6 +346,23 @@ fn is_managed_larp_env(upper_name: &str) -> bool {
             .any(|key| key.eq_ignore_ascii_case(upper_name))
 }
 
+/// Env wins when set; otherwise `launch.rt` of `off` (any case) maps to `off`, else `hardware`.
+/// Persisted config still migrates back to `hardware` on reload — session diagnosis only (#1570).
+fn resolve_larp_rt(user: Option<std::ffi::OsString>, configured: &str) -> String {
+    if let Some(value) = user
+        .and_then(|raw| raw.into_string().ok())
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+    {
+        return value;
+    }
+    if configured.eq_ignore_ascii_case("off") {
+        "off".into()
+    } else {
+        "hardware".into()
+    }
+}
+
 const NATIVE_MODS_OVERRIDE: &str = "LARP_NO_MODS";
 
 fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> {
@@ -530,7 +551,7 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     }
 
     child
-        .env("LARP_RT", "hardware")
+        .env("LARP_RT", resolve_larp_rt(std::env::var_os("LARP_RT"), &launch.rt))
         .env(
             "LARP_SUBRENDER_WORKERS",
             launch.subrender_workers.to_string(),
@@ -1022,8 +1043,13 @@ impl Runner {
                         if kind == Kind::Profile && report.exit.code() == Some(2) {
                             "NVIDIA shader profile requires administrator rights".into()
                         } else {
-                            let (message, startup_error) =
-                                diagnose_exit(kind, &report, &root, &config.paths.data_dir);
+                            let (message, startup_error) = diagnose_exit(
+                                kind,
+                                &report,
+                                &root,
+                                &config.paths.data_dir,
+                                config.launch.ultrawide,
+                            );
                             output.status.startup_error = startup_error;
                             if let Some(hint) = report.diagnostics.packs_hint(kind, report.exit.code())
                             {
@@ -1269,12 +1295,13 @@ fn diagnose_exit(
     report: &RunReport,
     root: &Path,
     data_dir: &Path,
+    ultrawide: bool,
 ) -> (String, Option<StartupError>) {
     let tail = crash_tail(report, root, data_dir);
     let code = report.exit.code();
     let diagnostics = &report.diagnostics;
     // Keep the original diagnosis in launcher.log even when the UI offers recovery.
-    let message = diagnose_run(kind, code, diagnostics.panic.as_deref(), &tail);
+    let message = diagnose_run_with(kind, code, diagnostics.panic.as_deref(), &tail, ultrawide);
     (message, diagnostics.startup_error(kind, code, &tail))
 }
 
@@ -1320,7 +1347,69 @@ fn commit_failure(lower: &str) -> bool {
         || lower.contains("windows commit limit reached")
 }
 
-fn diagnose_run(kind: Kind, code: Option<i32>, panic: Option<&str>, crash_tail: &str) -> String {
+/// Parse a trapping unimplemented-import line from the crash tail.
+/// Accepts both the loader crash-log form and the tracing form:
+/// - `larp: unimplemented import dll!symbol called`
+/// - `unimplemented import: called dll=… symbol=…`
+fn unimplemented_import(crash_tail: &str) -> Option<(&str, &str)> {
+    for line in crash_tail.lines() {
+        let line = line.trim();
+        let bang = line
+            .strip_prefix("larp: unimplemented import ")
+            .or_else(|| {
+                if line.starts_with("unimplemented import: ") {
+                    None
+                } else {
+                    line.strip_prefix("unimplemented import ")
+                }
+            })
+            .and_then(|rest| rest.strip_suffix(" called"));
+        if let Some(import) = bang {
+            if let Some((dll, symbol)) = import.split_once('!') {
+                if !dll.is_empty() && !symbol.is_empty() && !symbol.contains('!') {
+                    return Some((dll, symbol));
+                }
+            }
+        }
+        let fields = line
+            .strip_prefix("larp: unimplemented import: called ")
+            .or_else(|| line.strip_prefix("unimplemented import: called "));
+        if let Some(rest) = fields {
+            let mut dll = None;
+            let mut symbol = None;
+            for part in rest.split_whitespace() {
+                if let Some(value) = part.strip_prefix("dll=") {
+                    dll = Some(value.trim_matches([',', ';']));
+                } else if let Some(value) = part.strip_prefix("symbol=") {
+                    symbol = Some(value.trim_matches([',', ';']));
+                }
+            }
+            if let (Some(dll), Some(symbol)) = (dll, symbol) {
+                if !dll.is_empty() && !symbol.is_empty() {
+                    return Some((dll, symbol));
+                }
+            }
+        }
+    }
+    None
+}
+
+fn diagnose_run(
+    kind: Kind,
+    code: Option<i32>,
+    panic: Option<&str>,
+    crash_tail: &str,
+) -> String {
+    diagnose_run_with(kind, code, panic, crash_tail, false)
+}
+
+fn diagnose_run_with(
+    kind: Kind,
+    code: Option<i32>,
+    panic: Option<&str>,
+    crash_tail: &str,
+    ultrawide: bool,
+) -> String {
     let Some(raw) = code else {
         return format!("{} ended unexpectedly", kind.label());
     };
@@ -1334,6 +1423,19 @@ fn diagnose_run(kind: Kind, code: Option<i32>, panic: Option<&str>, crash_tail: 
     }
     if lower.contains("llvm error: out of memory") {
         return format!("{} stopped because LLVM ran out of memory (0x{hex:08X}). Close heavy apps and check the Windows pagefile.", kind.label());
+    }
+    if let Some((dll, symbol)) = unimplemented_import(&lower) {
+        // Unimplemented-import traps are HLE gaps (not a missing file beside the title).
+        return format!(
+            "{} stopped on an unimplemented import (0x{hex:08X}): {dll}!{symbol}. This VODKA build does not implement that GDK API yet. Check for a VODKA update and see launcher.log.",
+            kind.label()
+        );
+    }
+    if lower.contains("loadlibraryexw(") && lower.contains("os error 998") {
+        return format!(
+            "{} hit LoadLibraryExW os error 998 (0x{hex:08X}). Clear AppData\\Roaming\\app.skuza.vodka\\cache\\images, close overlays/antivirus, and try Play again.",
+            kind.label()
+        );
     }
     // Mip and audio workers can recover from panics. A subsequent fault,
     // GPU failure or unrelated exit code takes precedence over that panic.
@@ -1361,7 +1463,7 @@ fn diagnose_run(kind: Kind, code: Option<i32>, panic: Option<&str>, crash_tail: 
                 .map(|(name, offset)| format!(" at {name}+0x{offset:x}"))
                 .unwrap_or_default();
             format!(
-                "{} stopped on an illegal instruction (0xC000001D){location}. Include your CPU model and launcher.log in the report (Console → Open Logs Folder).",
+                "{} stopped on an illegal instruction (0xC000001D){location}. VODKA needs an x86-64-v3 CPU (AVX2 or newer). Include your CPU model and launcher.log in the report (Console → Open Logs Folder).",
                 kind.label()
             )
         }
@@ -1374,18 +1476,36 @@ fn diagnose_run(kind: Kind, code: Option<i32>, panic: Option<&str>, crash_tail: 
         0xC000_0005 => {
             if matches!(game_offset, Some(0x2215c35 | 0x23cf683)) {
                 "30-Second Hang Watchdog (0xC0000005): A game frame or shader/pipeline compile stalled for over 30s. Click Play again — compiled shaders are already saved. If it happens mid-game, close heavy background apps and check crashes.log.".into()
+            } else if game_offset == Some(0x56edab) {
+                "Known engine fault at the title screen (0xC0000005 at +0x56edab). Click Play again. If it keeps happening, share launcher.log (Console → Open Logs Folder).".into()
             } else if module == "amdxc64.dll" {
                 "Crash (0xC0000005 in AMD shader compiler): Update your AMD Radeon driver, try Series S, and share launcher.log if the crash repeats.".into()
             } else if matches!(module, "nvwgf2umx.dll" | "sl.interposer.dll") || module.contains("mfgunlocker") {
                 "Crash (0xC0000005 in NVIDIA / Frame Gen driver): Try turning off Built-in MFG-Unlocker or Frame Generation, and update your NVIDIA driver.".into()
-            } else if game_offset.is_some() {
-                "Crash (0xC0000005 inside game code): Check that your Windows pagefile is System Managed (at least 2x RAM) and verify your game .rpf files are not corrupted.".into()
+            } else if game_offset.is_some()
+                || (lower.contains("larp-image-") && lower.contains(".dll"))
+            {
+                // First-chance faults in game code still name larp-image-*.dll (#1484).
+                if lower.contains("mfg unlocker: not loaded")
+                    || lower.contains("dlss int8 provides frame generation")
+                {
+                    "Crash (0xC0000005 inside game code): Try Frame Generation Off or DLSS INT8 Off. Check that your Windows pagefile is System Managed (at least 2x RAM) and restore unmodified .rpf files (modified packs.rpf often crashes here).".into()
+                } else {
+                    "Crash (0xC0000005 inside game code): Check that your Windows pagefile is System Managed (at least 2x RAM) and restore unmodified .rpf files (modified packs.rpf often crashes here).".into()
+                }
+            } else if lower.contains("mfg unlocker: not loaded")
+                || lower.contains("dlss int8 provides frame generation")
+            {
+                "Crash (0xC0000005 access violation): Try Frame Generation Off or DLSS INT8 Off, ensure Windows pagefile is System Managed, and check crashes.log in Open Logs Folder.".into()
             } else {
-                "Crash (0xC0000005 access violation): Try disabling Built-in MFG-Unlocker in Settings -> Upscaling, ensure Windows pagefile is System Managed, and check crashes.log in Open Logs Folder.".into()
+                "Crash (0xC0000005 access violation): Try Frame Generation Off (or Built-in MFG-Unlocker Off if loaded), ensure Windows pagefile is System Managed, and check crashes.log in Open Logs Folder.".into()
             }
         }
         0xC000_0409 => {
             format!("{} stopped unexpectedly (0xC0000409). This code alone does not identify the cause. Check launcher.log for the last error (Console → Open Logs Folder).", kind.label())
+        }
+        0xC000_0374 => {
+            "Heap corruption (0xC0000374): Try Frame Generation Off, close overlays (RivaTuner, MSI Afterburner, Discord), ensure Windows pagefile is System Managed, and check crashes.log in Open Logs Folder.".into()
         }
         0x8000_0003 => {
             if game_offset == Some(0x3e42541) {
@@ -1398,6 +1518,11 @@ fn diagnose_run(kind: Kind, code: Option<i32>, panic: Option<&str>, crash_tail: 
                 "Game Assertion (0x80000003): Corrupted or truncated .rpf archive in your game folder. Re-copy your game files.".into()
             } else if matches!(game_offset, Some(0x2215c35 | 0x23cf683)) {
                 "30-Second Hang Watchdog (0x80000003): First-time shader/pipeline compile took over 30s. Simply click Play again — compiled shaders are already saved!".into()
+            } else if game_offset == Some(0x56a2afd)
+                || (ultrawide
+                    && (lower.contains("back-buffer") || lower.contains("back buffer")))
+            {
+                "Ultrawide + fixed Resolution undersizes the back-buffer (0x80000003). Set Resolution to Default while Ultrawide is on, then check crashes.log.".into()
             } else {
                 "Game Assertion / Breakpoint (0x80000003): Check data\\7952987A\\crashes.log for the +0x offset, or verify your game files.".into()
             }
@@ -1464,6 +1589,10 @@ fn cpp_specific_hint(lower: &str) -> Option<&'static str> {
     {
         Some(
             "Windows ran out of memory: set your pagefile to System Managed and close other heavy apps.",
+        )
+    } else if lower.contains("d3d12 xdxr error") {
+        Some(
+            "D3D12 / Agility SDK initialization failed: open Runtimes → verify Direct3D 12 Agility SDK, set vodka.exe to High Performance NVIDIA GPU in Windows Graphics Settings, and close overlays (RivaTuner/MSI Afterburner).",
         )
     } else if lower.contains("sl.") || lower.contains("mfgunlocker") || lower.contains("nvngx") {
         Some(
@@ -1763,7 +1892,7 @@ mod tests {
             compatibility_mode: false,
             diagnostics: diagnostics(&[PIECES]),
         };
-        let diagnose = || diagnose_exit(Kind::Play, &report, temp.path(), Path::new(""));
+        let diagnose = || diagnose_exit(Kind::Play, &report, temp.path(), Path::new(""), false);
         let log = data.join("crashes.log");
         fs::write(
             &log,
@@ -1779,6 +1908,52 @@ mod tests {
         let (message, hint) = diagnose();
         assert!(message.contains("os error 1455"));
         assert_eq!(hint, None);
+    }
+
+    #[test]
+    fn title_screen_offset_56edab_avoids_pagefile_rpf_advice() {
+        let tail = "unhandled exception 0xc0000005 at larp-image-test.dll+0x56edab";
+        let message = diagnose_run(Kind::Play, Some(0xC000_0005_u32 as i32), None, tail);
+        assert!(message.contains("Known engine fault"), "{message}");
+        assert!(!message.contains("System Managed"), "{message}");
+        assert!(!message.contains("packs.rpf"), "{message}");
+        assert!(!message.contains("inside game code"), "{message}");
+    }
+
+    #[test]
+    fn heap_corruption_gets_fg_and_overlay_advice() {
+        let message = diagnose_run(Kind::Play, Some(0xC000_0374_u32 as i32), None, "");
+        assert!(message.contains("0xC0000374"), "{message}");
+        assert!(message.contains("Frame Generation Off"), "{message}");
+        assert!(
+            message.contains("RivaTuner") && message.contains("MSI") && message.contains("Discord"),
+            "{message}"
+        );
+        assert!(message.contains("pagefile") && message.contains("crashes.log"), "{message}");
+    }
+
+    #[test]
+    fn ultrawide_back_buffer_assertion_is_named() {
+        let code = Some(0x8000_0003_u32 as i32);
+        let by_offset = "unhandled exception 0x80000003 at larp-image-test.dll+0x56a2afd";
+        let by_offset_msg = diagnose_run(Kind::Play, code, None, by_offset);
+        assert!(
+            by_offset_msg.contains("Ultrawide") && by_offset_msg.contains("Resolution"),
+            "{by_offset_msg}"
+        );
+
+        let by_text = "unhandled exception 0x80000003 at larp-image-test.dll+0x123456\n\
+                       title said: back-buffer pool exhausted";
+        let with_ultrawide = diagnose_run_with(Kind::Play, code, None, by_text, true);
+        assert!(
+            with_ultrawide.contains("Ultrawide") && with_ultrawide.contains("back-buffer"),
+            "{with_ultrawide}"
+        );
+        let without = diagnose_run_with(Kind::Play, code, None, by_text, false);
+        assert!(
+            !without.contains("Ultrawide"),
+            "{without}"
+        );
     }
 
     #[test]
@@ -1871,11 +2046,61 @@ mod tests {
     }
 
     #[test]
+    fn unimplemented_import_beats_generic_fail_fast() {
+        let code = Some(0xC000_0409_u32 as i32);
+        let panic = Some("panicked at mips.rs:42");
+        for tail in [
+            "larp: unimplemented import libHttpClient.GDK.dll!HCInitialize called",
+            "unimplemented import libHttpClient.GDK.dll!HCInitialize called",
+            "unimplemented import: called dll=libHttpClient.GDK.dll symbol=HCInitialize",
+        ] {
+            let message = diagnose_run(Kind::Play, code, panic, tail);
+            assert!(
+                message.contains("unimplemented import (0xC0000409): libhttpclient.gdk.dll!hcinitialize"),
+                "{message}"
+            );
+            assert!(
+                message.contains("does not implement that GDK API yet"),
+                "{message}"
+            );
+            assert!(
+                message.contains("Check for a VODKA update") && message.contains("launcher.log"),
+                "{message}"
+            );
+            assert!(
+                !message.contains("beside the title") && !message.contains("missing that GDK/runtime DLL"),
+                "{message}"
+            );
+            assert!(!message.contains("internal VODKA error"), "{message}");
+            assert!(!message.contains("This code alone"), "{message}");
+        }
+        assert!(
+            diagnose_run(Kind::Play, code, panic, "")
+                .contains("internal VODKA error")
+        );
+    }
+
+    #[test]
+    fn loadlibrary_os_error_998_is_surfaced() {
+        let code = Some(1);
+        let tail = r"Error: LoadLibraryExW(C:\Users\x\AppData\Roaming\app.skuza.vodka\cache\images\larp-image-12fcea8f20a2828b.dll) failed: Invalid access to memory location. (os error 998)";
+        let message = diagnose_run(Kind::Play, code, None, tail);
+        assert!(message.contains("os error 998"), "{message}");
+        assert!(
+            message.contains(r"AppData\Roaming\app.skuza.vodka\cache\images"),
+            "{message}"
+        );
+        assert!(message.contains("overlays/antivirus"), "{message}");
+        assert!(!message.contains("ended with exit code"), "{message}");
+    }
+
+    #[test]
     fn cpp_exceptions_show_what_was_thrown() {
         let tail = "unhandled exception 0xe06d7363 at KERNELBASE.dll+0xc569a (C++ .J = 0x887e0003 thrown)\ntitle said: D3D12 XDXR Error:";
         let message = diagnose_run(Kind::Play, Some(0xE06D_7363_u32 as i32), None, tail);
         assert!(message.contains("0xE06D7363"), "{message}");
         assert!(message.contains("D3D12 XDXR Error:"), "{message}");
+        assert!(message.contains("Agility SDK"), "{message}");
         let message = diagnose_run(Kind::Play, Some(0xE06D_7363_u32 as i32), None, "");
         assert!(message.contains("Update your GPU driver"), "{message}");
         assert!(!message.contains("exit code"), "{message}");
@@ -1902,6 +2127,23 @@ mod tests {
         let message = diagnose_run(Kind::Shaders, Some(0xC000_0005_u32 as i32), None, "");
         assert!(message.contains("Prepare Shaders again"), "{message}");
         assert!(!message.contains("MFG"), "{message}");
+    }
+
+    #[test]
+    fn access_violation_respects_mfg_not_loaded() {
+        let code = Some(0xC000_0005_u32 as i32);
+        let tail = "MFG Unlocker: not loaded; DLSS INT8 provides frame generation\n\
+                    larp: first-chance exception 0xc0000005 at larp-image-b99f876b74d4a77f.dll+0x51c1bae \
+                    (read 0xffffffffffffffff: outside the address space)";
+        let message = diagnose_run(Kind::Play, code, None, tail);
+        assert!(
+            !message.contains("disabling Built-in MFG-Unlocker"),
+            "{message}"
+        );
+        assert!(
+            message.contains("Frame Generation Off") || message.contains("DLSS INT8 Off"),
+            "{message}"
+        );
     }
 
     #[test]
@@ -2285,6 +2527,18 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn resolve_larp_rt_keeps_user_override() {
+        assert_eq!(resolve_larp_rt(None, "hardware"), "hardware");
+        assert_eq!(resolve_larp_rt(None, "off"), "off");
+        assert_eq!(resolve_larp_rt(None, "OFF"), "off");
+        assert_eq!(resolve_larp_rt(Some("".into()), "off"), "off");
+        assert_eq!(resolve_larp_rt(Some("  ".into()), "off"), "off");
+        assert_eq!(resolve_larp_rt(Some("hardware".into()), "off"), "hardware");
+        assert_eq!(resolve_larp_rt(Some("off".into()), "hardware"), "off");
+        assert_eq!(resolve_larp_rt(Some("hardware".into()), "hardware"), "hardware");
     }
 
     #[test]

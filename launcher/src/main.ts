@@ -1,4 +1,21 @@
-import { runtimePlan, vendor } from './runtimePlan'
+import {
+  graphicsStackFamilyDrift,
+  graphicsStackMatches,
+  isMidVramDesktop,
+  midVramAsyncComputeRisky,
+  midVramInt8FrameGenRisky,
+  midVramMfgUnlockerRisky,
+  midVramRayReconstructionRisky,
+  midVramSeriesX4kRisky,
+  presetDriftFromState,
+  recommendedGraphicsStack,
+  recommendedPresetFromVram,
+  seriesXHighFgRisky,
+  seriesXNativeRisky,
+  ultrawideFrameGenerationRisky,
+  ultrawideResolutionConflict,
+} from './hardwarePlan'
+import { needsMfgUnlocker, runtimePlan, vendor } from './runtimePlan'
 import { updateFrameMetrics } from './frameMetrics'
 import { renderMods, type ModChange, type ModList } from './mods'
 import { ShaderStats } from './shaderStats'
@@ -143,6 +160,7 @@ let values: Values = {}
 let definitions = new Map<string, Definition>()
 let process: ProcessStatus | undefined
 let starting = false
+let presetDriftLaunchHinted = false
 let stopping = false
 let runtimeBusy = false
 let runtimeLoading = false
@@ -264,11 +282,33 @@ function isIntelGpu(): boolean {
   return vendor(hardware) === 'intel'
 }
 
+function isLaptopGpu(): boolean {
+  return /laptop|mobile|max-q|max-p|notebook/i.test(hardware?.gpu ?? '')
+}
+
+function vramUnknown(): boolean {
+  return Boolean(hardware) && hardware!.vramBytes === 0
+}
+
+function gpuFactDot(): string {
+  if (!hardware) return 'hollow'
+  if (vramUnknown()) return 'warn'
+  const kind = vendor(hardware)
+  if (kind === 'nvidia') return 'ok'
+  if (kind === 'amd' || kind === 'intel') return 'hollow'
+  return 'warn'
+}
+
+function gpuKind() {
+  return vendor(hardware)
+}
+
 function selectedRuntimes() {
   return runtimePlan(packages, hardware, {
     upscaler: settingValue('upscaler'), generator: settingValue('frame_generator'),
     generation: settingValue('frame_generation'), rr: settingValue('ray_reconstruction'),
-    int8: config.launch.dlssInt8 !== 'off', unlocker: config.launch.useMfgUnlocker,
+    int8: config.launch.dlssInt8 !== 'off',
+    unlocker: config.launch.useMfgUnlocker && needsMfgUnlocker(hardware),
   })
 }
 
@@ -386,23 +426,28 @@ function dlssFgStackState(): {
   dlssReady: boolean
   streamlineReady: boolean
   mfgReady: boolean
+  mfgRequired: boolean
   missingIds: string[]
 } {
   if (!runtimesChecked || packages.length === 0) {
-    return { checked: false, dlssReady: false, streamlineReady: false, mfgReady: false, missingIds: [] }
+    return {
+      checked: false, dlssReady: false, streamlineReady: false,
+      mfgReady: false, mfgRequired: needsMfgUnlocker(hardware), missingIds: [],
+    }
   }
   const ok = (id: string) => {
     const p = packages.find(pkg => pkg.id === id)
     return p?.status === 'Verified'
   }
+  const mfgRequired = needsMfgUnlocker(hardware)
   const dlssReady = ok('dlss')
   const streamlineReady = ok('streamline')
-  const mfgReady = ok('mfg')
+  const mfgReady = !mfgRequired || ok('mfg')
   const missingIds: string[] = []
   if (!dlssReady) missingIds.push('dlss')
   if (!streamlineReady) missingIds.push('streamline')
-  if (!mfgReady) missingIds.push('mfg')
-  return { checked: true, dlssReady, streamlineReady, mfgReady, missingIds }
+  if (mfgRequired && !ok('mfg')) missingIds.push('mfg')
+  return { checked: true, dlssReady, streamlineReady, mfgReady, mfgRequired, missingIds }
 }
 
 /** Contextual dimming rules inspired by Downhill Revived (`when` + `offHint`). */
@@ -439,6 +484,12 @@ function getFieldDimState(key: string): { disabled: boolean; offHint?: string } 
     if (fgOff) return { disabled: true, offHint: t('Turn on Frame Generation above to choose DLSS, FSR, or XeSS.') }
   }
   if (key === 'useMfgUnlocker') {
+    if (!needsMfgUnlocker(hardware)) {
+      return {
+        disabled: true,
+        offHint: t('Not needed: this GPU has DLSS Multi Frame Generation (up to 4×) built in.'),
+      }
+    }
     if (fgOff) return { disabled: true, offHint: t('Turn on Frame Generation above to use MFG-Unlocker.') }
     if (gen === 'fsr' || gen === 'xess') return { disabled: true, offHint: t('Only used with DLSS Frame Generation.') }
   }
@@ -454,6 +505,19 @@ function setNotice(text?: unknown, error = false, actions?: NoticeAction[]): voi
   const recovery = primary === 'notice-open-runtimes' || primary === 'notice-pick-game'
   // Keep a repeated status from replacing a focused button or scrolling again.
   if (recovery && notice?.actions?.[0]?.action === primary && notice.text === text) return
+  // Background errors must not wipe Play / Setup CTAs (play-anyway, apply, notice-*, setup-*).
+  if (
+    error &&
+    !actions?.length &&
+    notice?.actions?.some(a =>
+      a.action === 'play-anyway' ||
+      a.action === 'apply-best-preset' ||
+      a.action.startsWith('notice-') ||
+      a.action.startsWith('setup-'),
+    )
+  ) {
+    return
+  }
   notice = text === undefined || text === '' ? undefined : { text: String(text), error, actions }
   renderNotice()
   if (recovery) el('notice')?.scrollIntoView({ block: 'nearest' })
@@ -475,12 +539,1047 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
       actions: [{ label: 'Choose Folder', action: 'notice-pick-game', primary: true }, logs],
     }
   }
+  if (/unimplemented import/i.test(raw)) {
+    // HLE gaps are not a wrong game folder — open logs / retry, not Choose Folder.
+    return {
+      text: raw,
+      actions: [
+        { label: t('Open Logs Folder'), action: 'open-logs', primary: true },
+        { label: t('Play again'), action: 'play-anyway' },
+      ],
+    }
+  }
+  if (/os error 998/i.test(raw)) {
+    return {
+      text: raw,
+      actions: [
+        { label: t('Open images cache'), action: 'open-images-cache', primary: true },
+        { label: t('Open Windows Security'), action: 'open-windows-security' },
+        { label: t('Open PC Setup'), action: 'notice-open-setup' },
+        logs,
+      ],
+    }
+  }
+  if (/Unsupported GPU \(exit 78\)/i.test(raw)) {
+    return {
+      text: raw,
+      actions: [{ label: t('Open PC Setup'), action: 'notice-open-setup', primary: true }, logs],
+    }
+  }
+  if (/AMD shader compiler crashed/i.test(raw) || /Crash \(0xC0000005 in AMD shader compiler\)/i.test(raw)) {
+    const amdActions: NoticeAction[] = []
+    if (config.launch.console === 'series-x') {
+      amdActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
+    }
+    const amdFg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
+    if (amdFg !== 'off' && amdFg !== 'default' && amdFg !== '0') {
+      amdActions.push({
+        label: t('Turn off Frame Generation'),
+        action: 'disable-frame-generation',
+        primary: amdActions.length === 0,
+      })
+    }
+    if (setupChecks.some(c => c.id === 'pagefile' && c.fix)) {
+      amdActions.push({
+        label: 'Set Pagefile to System Managed',
+        action: 'setup-pagefile',
+        primary: amdActions.length === 0,
+      })
+    }
+    amdActions.push({
+      label: t('Get the latest AMD driver'),
+      action: 'open-amd-driver',
+      primary: amdActions.length === 0,
+    })
+    amdActions.push(logs)
+    amdActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+    return { text: raw, actions: amdActions }
+  }
+  if (/illegal instruction \(0xC000001D\)/i.test(raw)) {
+    return {
+      text: raw,
+      actions: [
+        { label: 'Open Logs Folder', action: 'open-logs', primary: true },
+        { label: t('Open PC Setup'), action: 'notice-open-setup' },
+      ],
+    }
+  }
+  if (/Shader preparation crashed/i.test(raw)) {
+    const pf = setupChecks.find(c => c.id === 'pagefile')
+    const shaderActions: NoticeAction[] = []
+    if (pf?.fix) {
+      shaderActions.push({
+        label: 'Set Pagefile to System Managed',
+        action: 'setup-pagefile',
+        primary: true,
+      })
+    }
+    if (setupChecks.some(c => c.id === 'shaders' && c.fix)) {
+      shaderActions.push({
+        label: t('Remove foreign shaders'),
+        action: 'setup-shaders',
+        primary: shaderActions.length === 0,
+      })
+    }
+    shaderActions.push({
+      label: t('Prepare Shaders again'),
+      action: 'prepare-again',
+      primary: shaderActions.length === 0,
+    })
+    if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+      shaderActions.push({ label: t('Get the latest driver'), action: 'setup-driver' })
+    }
+    shaderActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+    shaderActions.push(logs)
+    return { text: raw, actions: shaderActions }
+  }
+  if (/Known engine fault at the title screen/i.test(raw)) {
+    const titleActions: NoticeAction[] = []
+    if (config.launch.console === 'series-x') {
+      titleActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
+    }
+    if (typeof midVramSeriesX4kIsRisky === 'function' && midVramSeriesX4kIsRisky()) {
+      titleActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
+    }
+    if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
+      titleActions.push({
+        label: t('Switch to FG 2×'),
+        action: 'apply-best-preset',
+        primary: titleActions.length === 0,
+      })
+    } else if (typeof seriesXNativeIsRisky === 'function' && seriesXNativeIsRisky()) {
+      titleActions.push({
+        label: t(typeof nativeQualityCta === 'function' ? nativeQualityCta() : 'Switch to DLSS Quality'),
+        action: 'apply-best-preset',
+        primary: titleActions.length === 0,
+      })
+    } else if (typeof familyDriftIsActive === 'function' && familyDriftIsActive()) {
+      titleActions.push({
+        label: t(typeof familyDriftCta === 'function' ? familyDriftCta() : 'Apply RTX preset'),
+        action: 'apply-best-preset',
+        primary: titleActions.length === 0,
+      })
+    }
+    const titleFg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
+    if (titleFg !== 'off' && titleFg !== 'default' && titleFg !== '0') {
+      titleActions.push({
+        label: t('Turn off Frame Generation'),
+        action: 'disable-frame-generation',
+        primary: titleActions.length === 0,
+      })
+    }
+    if (config.launch.useMfgUnlocker) {
+      titleActions.push({
+        label: t('Turn off built-in MFG-Unlocker'),
+        action: 'disable-mfg-unlocker',
+        primary: titleActions.length === 0,
+      })
+    }
+    if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
+      titleActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
+    }
+    if (typeof midVramInt8FgIsRisky === 'function' && midVramInt8FgIsRisky()) {
+      titleActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
+    }
+    const titleRr = String(settingValue('ray_reconstruction') ?? '').toLowerCase()
+    if (titleRr === 'on') {
+      titleActions.push({ label: t('Turn off Ray Reconstruction'), action: 'disable-ray-reconstruction' })
+    }
+    if (config.launch.asyncCompute) {
+      titleActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
+    }
+    titleActions.push({
+      label: t('Play again'),
+      action: 'play-anyway',
+      primary: titleActions.length === 0,
+    })
+    if (!config.launch.gpuCrashDiagnostics) {
+      titleActions.push({
+        label: t('Turn on GPU crash details'),
+        action: 'enable-gpu-crash-diagnostics',
+      })
+    }
+    if (setupChecks.some(c => c.id === 'nvprofile' && c.fix)) {
+      titleActions.push({ label: t('Apply NVIDIA profile'), action: 'setup-nvprofile' })
+    }
+    if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
+      titleActions.push({ label: t('Turn on HAGS'), action: 'setup-hags' })
+    }
+    if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+      titleActions.push({ label: t('Get the latest driver'), action: 'setup-driver' })
+    }
+    if (
+      setupChecks.some(
+        c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
+      )
+    ) {
+      titleActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+    }
+    titleActions.push(logs)
+    return { text: raw, actions: titleActions }
+  }
+  if (/30-Second Hang Watchdog/i.test(raw)) {
+    const hangActions: NoticeAction[] = []
+    if (config.launch.console === 'series-x') {
+      hangActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
+    }
+    if (typeof midVramSeriesX4kIsRisky === 'function' && midVramSeriesX4kIsRisky()) {
+      hangActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
+    }
+    if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
+      hangActions.push({
+        label: t('Switch to FG 2×'),
+        action: 'apply-best-preset',
+        primary: hangActions.length === 0,
+      })
+    } else if (typeof seriesXNativeIsRisky === 'function' && seriesXNativeIsRisky()) {
+      hangActions.push({
+        label: t(typeof nativeQualityCta === 'function' ? nativeQualityCta() : 'Switch to DLSS Quality'),
+        action: 'apply-best-preset',
+        primary: hangActions.length === 0,
+      })
+    } else if (typeof familyDriftIsActive === 'function' && familyDriftIsActive()) {
+      hangActions.push({
+        label: t(typeof familyDriftCta === 'function' ? familyDriftCta() : 'Apply RTX preset'),
+        action: 'apply-best-preset',
+        primary: hangActions.length === 0,
+      })
+    }
+    const hangFg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
+    if (hangFg !== 'off' && hangFg !== 'default' && hangFg !== '0') {
+      hangActions.push({
+        label: t('Turn off Frame Generation'),
+        action: 'disable-frame-generation',
+        primary: hangActions.length === 0,
+      })
+    }
+    if (config.launch.useMfgUnlocker) {
+      hangActions.push({
+        label: t('Turn off built-in MFG-Unlocker'),
+        action: 'disable-mfg-unlocker',
+        primary: hangActions.length === 0,
+      })
+    }
+    if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
+      hangActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
+    }
+    if (typeof midVramInt8FgIsRisky === 'function' && midVramInt8FgIsRisky()) {
+      hangActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
+    }
+    const hangRr = String(settingValue('ray_reconstruction') ?? '').toLowerCase()
+    if (hangRr === 'on') {
+      hangActions.push({ label: t('Turn off Ray Reconstruction'), action: 'disable-ray-reconstruction' })
+    }
+    const hangMode = String(settingValue('upscaler_mode') ?? '').toLowerCase()
+    if (hangMode === 'native' || hangMode === 'ultra quality' || hangMode === 'quality') {
+      hangActions.push({ label: t('Set Upscaler to Balanced'), action: 'set-upscaler-balanced' })
+    }
+    const hangTex = String(settingValue('texture_detail') ?? 'default').toLowerCase()
+    if (hangTex === 'default' || hangTex === 'full' || hangTex === '0') {
+      hangActions.push({ label: t('Set Texture Detail −2'), action: 'set-texture-2-levels-down' })
+    }
+    if (config.launch.asyncCompute) {
+      hangActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
+    }
+    hangActions.push({
+      label: t('Play again'),
+      action: 'play-anyway',
+      primary: hangActions.length === 0,
+    })
+    if (!config.launch.gpuCrashDiagnostics) {
+      hangActions.push({
+        label: t('Turn on GPU crash details'),
+        action: 'enable-gpu-crash-diagnostics',
+      })
+    }
+    if (setupChecks.some(c => c.id === 'nvprofile' && c.fix)) {
+      hangActions.push({ label: t('Apply NVIDIA profile'), action: 'setup-nvprofile' })
+    }
+    if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
+      hangActions.push({ label: t('Turn on HAGS'), action: 'setup-hags' })
+    }
+    if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+      hangActions.push({ label: t('Get the latest driver'), action: 'setup-driver' })
+    }
+    if (
+      setupChecks.some(
+        c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
+      )
+    ) {
+      hangActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+    }
+    hangActions.push(logs)
+    return { text: raw, actions: hangActions }
+  }
+  if (/could not read packs\.rpf/i.test(raw)) {
+    const pick = !String(config.paths?.gameDir ?? '').trim()
+    return {
+      text: raw,
+      actions: [
+        {
+          label: t(pick ? 'Choose Folder' : 'Open Game & Paths'),
+          action: pick ? 'notice-pick-game' : 'notice-open-game',
+          primary: true,
+        },
+        logs,
+      ],
+    }
+  }
+  if (
+    /Game Assertion \(0x80000003\)/i.test(raw) &&
+    /Missing|Corrupted|corrupt|\.rpf|ttdb|appdata0/i.test(raw)
+  ) {
+    const pick = !String(config.paths?.gameDir ?? '').trim()
+    return {
+      text: raw,
+      actions: [
+        {
+          label: t(pick ? 'Choose Folder' : 'Open Game & Paths'),
+          action: pick ? 'notice-pick-game' : 'notice-open-game',
+          primary: true,
+        },
+        logs,
+      ],
+    }
+  }
+  if (/Game assertion at \+0x2219650/i.test(raw) || (/0x2219650/i.test(raw) && /0x80000003/i.test(raw))) {
+    return {
+      text: raw,
+      actions: [
+        { label: t('Set Upscaler to Quality'), action: 'set-upscaler-quality', primary: true },
+        logs,
+      ],
+    }
+  }
+  if (/0x19f4f58/i.test(raw) && /0x80000003/i.test(raw)) {
+    const displayActions: NoticeAction[] = []
+    if (typeof ultrawideResolutionIsRisky === 'function' && ultrawideResolutionIsRisky()) {
+      displayActions.push({
+        label: t('Set Resolution to Default'),
+        action: 'ultrawide-resolution-default',
+        primary: true,
+      })
+    }
+    if (typeof ultrawideFgIsRisky === 'function' && ultrawideFgIsRisky()) {
+      displayActions.push({
+        label: t('Turn off Frame Generation'),
+        action: 'disable-frame-generation',
+        primary: displayActions.length === 0,
+      })
+    }
+    displayActions.push({
+      label: t('Open Graphics Settings'),
+      action: 'notice-open-graphics',
+      primary: displayActions.length === 0,
+    })
+    displayActions.push(logs)
+    return { text: raw, actions: displayActions }
+  }
+  if (/Game Assertion(?: \/ Breakpoint)? \(0x80000003\)/i.test(raw)) {
+    const pick = !String(config.paths?.gameDir ?? '').trim()
+    return {
+      text: raw,
+      actions: [
+        {
+          label: t(pick ? 'Choose Folder' : 'Open Game & Paths'),
+          action: pick ? 'notice-pick-game' : 'notice-open-game',
+          primary: true,
+        },
+        logs,
+      ],
+    }
+  }
+  if (/Crash \(0xC0000005 in NVIDIA \/ Frame Gen driver\)/i.test(raw)) {
+    const nvidiaFgActions: NoticeAction[] = []
+    if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
+      nvidiaFgActions.push({ label: t('Turn on HAGS'), action: 'setup-hags', primary: true })
+    }
+    if (config.launch.console === 'series-x') {
+      nvidiaFgActions.push({
+        label: t('Switch to Series S'),
+        action: 'switch-series-s',
+        primary: nvidiaFgActions.length === 0,
+      })
+    }
+    if (typeof midVramSeriesX4kIsRisky === 'function' && midVramSeriesX4kIsRisky()) {
+      nvidiaFgActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
+    }
+    const nvidiaFg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
+    const nvidiaFgOn = nvidiaFg !== 'off' && nvidiaFg !== 'default' && nvidiaFg !== '0'
+    if (config.launch.useMfgUnlocker) {
+      nvidiaFgActions.push({
+        label: t('Turn off built-in MFG-Unlocker'),
+        action: 'disable-mfg-unlocker',
+        primary: nvidiaFgActions.length === 0,
+      })
+      if (nvidiaFgOn) {
+        nvidiaFgActions.push({ label: t('Turn off Frame Generation'), action: 'disable-frame-generation' })
+      }
+    } else if (nvidiaFgOn) {
+      nvidiaFgActions.push({
+        label: t('Turn off Frame Generation'),
+        action: 'disable-frame-generation',
+        primary: nvidiaFgActions.length === 0,
+      })
+    }
+    if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
+      nvidiaFgActions.push({
+        label: t('Switch to FG 2×'),
+        action: 'apply-best-preset',
+      })
+    } else if (typeof seriesXNativeIsRisky === 'function' && seriesXNativeIsRisky()) {
+      nvidiaFgActions.push({
+        label: t(typeof nativeQualityCta === 'function' ? nativeQualityCta() : 'Switch to DLSS Quality'),
+        action: 'apply-best-preset',
+      })
+    } else if (typeof familyDriftIsActive === 'function' && familyDriftIsActive()) {
+      nvidiaFgActions.push({
+        label: t(typeof familyDriftCta === 'function' ? familyDriftCta() : 'Apply RTX preset'),
+        action: 'apply-best-preset',
+      })
+    }
+    if (typeof midVramInt8FgIsRisky === 'function' && midVramInt8FgIsRisky()) {
+      nvidiaFgActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
+    }
+    const nvidiaRr = String(settingValue('ray_reconstruction') ?? '').toLowerCase()
+    if (nvidiaRr === 'on') {
+      nvidiaFgActions.push({ label: t('Turn off Ray Reconstruction'), action: 'disable-ray-reconstruction' })
+    }
+    if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
+      nvidiaFgActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
+    }
+    if (config.launch.asyncCompute) {
+      nvidiaFgActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
+    }
+    if (!config.launch.gpuCrashDiagnostics) {
+      nvidiaFgActions.push({ label: t('Turn on GPU crash details'), action: 'enable-gpu-crash-diagnostics' })
+    }
+    if (setupChecks.some(c => c.id === 'nvprofile' && c.fix)) {
+      nvidiaFgActions.push({ label: t('Apply NVIDIA profile'), action: 'setup-nvprofile' })
+    }
+    if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+      nvidiaFgActions.push({ label: t('Get the latest driver'), action: 'setup-driver' })
+    }
+    if (
+      setupChecks.some(
+        c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
+      )
+    ) {
+      nvidiaFgActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+    }
+    nvidiaFgActions.push({
+      label: t('Play again'),
+      action: 'play-anyway',
+      primary: nvidiaFgActions.length === 0,
+    })
+    nvidiaFgActions.push(logs)
+    return { text: raw, actions: nvidiaFgActions }
+  }
+  if (/Heap corruption \(0xC0000374\)/i.test(raw)) {
+    const heapActions: NoticeAction[] = []
+    if (config.launch.console === 'series-x') {
+      heapActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
+    }
+    if (typeof midVramSeriesX4kIsRisky === 'function' && midVramSeriesX4kIsRisky()) {
+      heapActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
+    }
+    if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
+      heapActions.push({
+        label: t('Switch to FG 2×'),
+        action: 'apply-best-preset',
+        primary: heapActions.length === 0,
+      })
+    } else if (typeof seriesXNativeIsRisky === 'function' && seriesXNativeIsRisky()) {
+      heapActions.push({
+        label: t(typeof nativeQualityCta === 'function' ? nativeQualityCta() : 'Switch to DLSS Quality'),
+        action: 'apply-best-preset',
+        primary: heapActions.length === 0,
+      })
+    } else if (typeof familyDriftIsActive === 'function' && familyDriftIsActive()) {
+      heapActions.push({
+        label: t(typeof familyDriftCta === 'function' ? familyDriftCta() : 'Apply RTX preset'),
+        action: 'apply-best-preset',
+        primary: heapActions.length === 0,
+      })
+    }
+    const heapFg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
+    if (heapFg !== 'off' && heapFg !== 'default' && heapFg !== '0') {
+      heapActions.push({
+        label: t('Turn off Frame Generation'),
+        action: 'disable-frame-generation',
+        primary: heapActions.length === 0,
+      })
+    }
+    if (config.launch.useMfgUnlocker) {
+      heapActions.push({
+        label: t('Turn off built-in MFG-Unlocker'),
+        action: 'disable-mfg-unlocker',
+        primary: heapActions.length === 0,
+      })
+    }
+    if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
+      heapActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
+    }
+    if (typeof midVramInt8FgIsRisky === 'function' && midVramInt8FgIsRisky()) {
+      heapActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
+    }
+    const heapRr = String(settingValue('ray_reconstruction') ?? '').toLowerCase()
+    if (heapRr === 'on') {
+      heapActions.push({ label: t('Turn off Ray Reconstruction'), action: 'disable-ray-reconstruction' })
+    }
+    if (config.launch.asyncCompute) {
+      heapActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
+    }
+    if (setupChecks.some(c => c.id === 'pagefile' && c.fix)) {
+      heapActions.push({
+        label: 'Set Pagefile to System Managed',
+        action: 'setup-pagefile',
+        primary: heapActions.length === 0,
+      })
+    }
+    if (!config.launch.gpuCrashDiagnostics) {
+      heapActions.push({ label: t('Turn on GPU crash details'), action: 'enable-gpu-crash-diagnostics' })
+    }
+    if (setupChecks.some(c => c.id === 'nvprofile' && c.fix)) {
+      heapActions.push({ label: t('Apply NVIDIA profile'), action: 'setup-nvprofile' })
+    }
+    if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
+      heapActions.push({ label: t('Turn on HAGS'), action: 'setup-hags' })
+    }
+    if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+      heapActions.push({ label: t('Get the latest driver'), action: 'setup-driver' })
+    }
+    if (
+      setupChecks.some(
+        c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
+      )
+    ) {
+      heapActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+    }
+    heapActions.push({
+      label: t('Play again'),
+      action: 'play-anyway',
+      primary: heapActions.length === 0,
+    })
+    heapActions.push(logs)
+    return { text: raw, actions: heapActions }
+  }
+  if (/Ultrawide \+ fixed Resolution/i.test(raw)) {
+    return {
+      text: raw,
+      actions: [{ label: t('Set Resolution to Default'), action: 'ultrawide-resolution-default', primary: true }, logs],
+    }
+  }
+  if (
+    /D3D12 XDXR Error/i.test(raw) ||
+    (/0xE06D7363/i.test(raw) && /Agility SDK|D3D12 \/ Agility/i.test(raw))
+  ) {
+    const xdxrActions: NoticeAction[] = [
+      { label: 'Open Runtimes', action: 'notice-open-runtimes', primary: true },
+    ]
+    if (setupChecks.some(c => c.id === 'gpupref' && c.fix)) {
+      xdxrActions.push({ label: t('Use High performance GPU'), action: 'setup-gpupref' })
+    }
+    if (
+      setupChecks.some(
+        c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
+      )
+    ) {
+      xdxrActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+    }
+    xdxrActions.push(logs)
+    return { text: raw, actions: xdxrActions }
+  }
+  if (/0xE06D7363/i.test(raw)) {
+    const cppOom = /8007000e|bad_alloc|out of memory|pagefile/i.test(raw)
+    const cppGpuReset = /887a000[567]|gpu driver reset|device removed/i.test(raw)
+    if (cppOom) {
+      const pf = setupChecks.find(c => c.id === 'pagefile')
+      if (pf?.fix) {
+        return {
+          text: raw,
+          actions: [
+            { label: 'Set Pagefile to System Managed', action: 'setup-pagefile', primary: true },
+            { label: t('Open PC Setup'), action: 'notice-open-setup' },
+            logs,
+          ],
+        }
+      }
+      return {
+        text: raw,
+        actions: [
+          { label: t('Open PC Setup'), action: 'notice-open-setup', primary: true },
+          logs,
+        ],
+      }
+    }
+    if (cppGpuReset) {
+      const cppResetActions: NoticeAction[] = []
+      if (config.launch.console === 'series-x') {
+        cppResetActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
+      }
+      if (typeof midVramSeriesX4kIsRisky === 'function' && midVramSeriesX4kIsRisky()) {
+        cppResetActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
+      }
+      if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
+        cppResetActions.push({
+          label: t('Switch to FG 2×'),
+          action: 'apply-best-preset',
+          primary: cppResetActions.length === 0,
+        })
+      } else if (typeof seriesXNativeIsRisky === 'function' && seriesXNativeIsRisky()) {
+        cppResetActions.push({
+          label: t(typeof nativeQualityCta === 'function' ? nativeQualityCta() : 'Switch to DLSS Quality'),
+          action: 'apply-best-preset',
+          primary: cppResetActions.length === 0,
+        })
+      } else if (typeof familyDriftIsActive === 'function' && familyDriftIsActive()) {
+        cppResetActions.push({
+          label: t(typeof familyDriftCta === 'function' ? familyDriftCta() : 'Apply RTX preset'),
+          action: 'apply-best-preset',
+          primary: cppResetActions.length === 0,
+        })
+      }
+      const fg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
+      if (fg !== 'off' && fg !== 'default' && fg !== '0') {
+        cppResetActions.push({
+          label: t('Turn off Frame Generation'),
+          action: 'disable-frame-generation',
+          primary: cppResetActions.length === 0,
+        })
+      }
+      if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
+        cppResetActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
+      }
+      if (config.launch.useMfgUnlocker) {
+        cppResetActions.push({
+          label: t('Turn off built-in MFG-Unlocker'),
+          action: 'disable-mfg-unlocker',
+          primary: cppResetActions.length === 0,
+        })
+      }
+      if (typeof midVramInt8FgIsRisky === 'function' && midVramInt8FgIsRisky()) {
+        cppResetActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
+      }
+      const cppResetRr = String(settingValue('ray_reconstruction') ?? '').toLowerCase()
+      if (cppResetRr === 'on') {
+        cppResetActions.push({ label: t('Turn off Ray Reconstruction'), action: 'disable-ray-reconstruction' })
+      }
+      const cppResetMode = String(settingValue('upscaler_mode') ?? '').toLowerCase()
+      if (cppResetMode === 'native' || cppResetMode === 'ultra quality' || cppResetMode === 'quality') {
+        cppResetActions.push({ label: t('Set Upscaler to Balanced'), action: 'set-upscaler-balanced' })
+      }
+      const cppResetTex = String(settingValue('texture_detail') ?? 'default').toLowerCase()
+      if (cppResetTex === 'default' || cppResetTex === 'full' || cppResetTex === '0') {
+        cppResetActions.push({ label: t('Set Texture Detail −2'), action: 'set-texture-2-levels-down' })
+      }
+      if (config.launch.asyncCompute) {
+        cppResetActions.push({
+          label: t('Turn off Async Compute'),
+          action: 'disable-async-compute',
+          primary: cppResetActions.length === 0,
+        })
+      }
+      if (!config.launch.gpuCrashDiagnostics) {
+        cppResetActions.push({
+          label: t('Turn on GPU crash details'),
+          action: 'enable-gpu-crash-diagnostics',
+          primary: cppResetActions.length === 0,
+        })
+      }
+      if (setupChecks.some(c => c.id === 'nvprofile' && c.fix)) {
+        cppResetActions.push({
+          label: t('Apply NVIDIA profile'),
+          action: 'setup-nvprofile',
+          primary: cppResetActions.length === 0,
+        })
+      }
+      if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
+        cppResetActions.push({
+          label: t('Turn on HAGS'),
+          action: 'setup-hags',
+          primary: cppResetActions.length === 0,
+        })
+      }
+      if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+        cppResetActions.push({
+          label: t('Get the latest driver'),
+          action: 'setup-driver',
+          primary: cppResetActions.length === 0,
+        })
+      }
+      if (
+        setupChecks.some(
+          c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
+        )
+      ) {
+        cppResetActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+      }
+      cppResetActions.push({
+        label: t('Play again'),
+        action: 'play-anyway',
+        primary: cppResetActions.length === 0,
+      })
+      cppResetActions.push(logs)
+      return { text: raw, actions: cppResetActions }
+    }
+    const cppActions: NoticeAction[] = []
+    if (config.launch.console === 'series-x') {
+      cppActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
+    }
+    if (typeof midVramSeriesX4kIsRisky === 'function' && midVramSeriesX4kIsRisky()) {
+      cppActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
+    }
+    if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
+      cppActions.push({
+        label: t('Switch to FG 2×'),
+        action: 'apply-best-preset',
+        primary: cppActions.length === 0,
+      })
+    } else if (typeof seriesXNativeIsRisky === 'function' && seriesXNativeIsRisky()) {
+      cppActions.push({
+        label: t(typeof nativeQualityCta === 'function' ? nativeQualityCta() : 'Switch to DLSS Quality'),
+        action: 'apply-best-preset',
+        primary: cppActions.length === 0,
+      })
+    } else if (typeof familyDriftIsActive === 'function' && familyDriftIsActive()) {
+      cppActions.push({
+        label: t(typeof familyDriftCta === 'function' ? familyDriftCta() : 'Apply RTX preset'),
+        action: 'apply-best-preset',
+        primary: cppActions.length === 0,
+      })
+    }
+    const fg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
+    const fgOn = fg !== 'off' && fg !== 'default' && fg !== '0'
+    if (fgOn) {
+      cppActions.push({
+        label: t('Turn off Frame Generation'),
+        action: 'disable-frame-generation',
+        primary: cppActions.length === 0,
+      })
+    }
+    if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
+      cppActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
+    }
+    if (config.launch.useMfgUnlocker) {
+      cppActions.push({
+        label: t('Turn off built-in MFG-Unlocker'),
+        action: 'disable-mfg-unlocker',
+        primary: cppActions.length === 0,
+      })
+    }
+    if (typeof midVramInt8FgIsRisky === 'function' && midVramInt8FgIsRisky()) {
+      cppActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
+    }
+    const cppRr = String(settingValue('ray_reconstruction') ?? '').toLowerCase()
+    if (cppRr === 'on') {
+      cppActions.push({ label: t('Turn off Ray Reconstruction'), action: 'disable-ray-reconstruction' })
+    }
+    if (config.launch.asyncCompute) {
+      cppActions.push({
+        label: t('Turn off Async Compute'),
+        action: 'disable-async-compute',
+        primary: cppActions.length === 0,
+      })
+    }
+    if (!config.launch.gpuCrashDiagnostics) {
+      cppActions.push({
+        label: t('Turn on GPU crash details'),
+        action: 'enable-gpu-crash-diagnostics',
+        primary: cppActions.length === 0,
+      })
+    }
+    if (setupChecks.some(c => c.id === 'nvprofile' && c.fix)) {
+      cppActions.push({
+        label: t('Apply NVIDIA profile'),
+        action: 'setup-nvprofile',
+        primary: cppActions.length === 0,
+      })
+    }
+    if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
+      cppActions.push({
+        label: t('Turn on HAGS'),
+        action: 'setup-hags',
+        primary: cppActions.length === 0,
+      })
+    }
+    if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+      cppActions.push({
+        label: t('Get the latest driver'),
+        action: 'setup-driver',
+        primary: cppActions.length === 0,
+      })
+    }
+    if (
+      setupChecks.some(
+        c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
+      )
+    ) {
+      cppActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+    }
+    cppActions.push({
+      label: t('Play again'),
+      action: 'play-anyway',
+      primary: cppActions.length === 0,
+    })
+    cppActions.push(logs)
+    return { text: raw, actions: cppActions }
+  }
+  if (/audio crackl|MMCSS/i.test(raw)) {
+    const mmcss = setupChecks.find(c => c.id === 'mmcss')
+    if (mmcss?.fix) {
+      return {
+        text: raw,
+        actions: [
+          { label: t('Start MMCSS'), action: 'setup-mmcss', primary: true },
+          { label: t('Open PC Setup'), action: 'notice-open-setup' },
+          logs,
+        ],
+      }
+    }
+    return {
+      text: raw,
+      actions: [
+        { label: t('Open PC Setup'), action: 'notice-open-setup', primary: true },
+        logs,
+      ],
+    }
+  }
+  if (/Crash \(0xC0000005 access violation\)/i.test(raw)) {
+    const avActions: NoticeAction[] = []
+    if (config.launch.console === 'series-x') {
+      avActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
+    }
+    if (typeof midVramSeriesX4kIsRisky === 'function' && midVramSeriesX4kIsRisky()) {
+      avActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
+    }
+    if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
+      avActions.push({
+        label: t('Switch to FG 2×'),
+        action: 'apply-best-preset',
+        primary: avActions.length === 0,
+      })
+    } else if (typeof seriesXNativeIsRisky === 'function' && seriesXNativeIsRisky()) {
+      avActions.push({
+        label: t(typeof nativeQualityCta === 'function' ? nativeQualityCta() : 'Switch to DLSS Quality'),
+        action: 'apply-best-preset',
+        primary: avActions.length === 0,
+      })
+    } else if (typeof familyDriftIsActive === 'function' && familyDriftIsActive()) {
+      avActions.push({
+        label: t(typeof familyDriftCta === 'function' ? familyDriftCta() : 'Apply RTX preset'),
+        action: 'apply-best-preset',
+        primary: avActions.length === 0,
+      })
+    }
+    const avFg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
+    if (avFg !== 'off' && avFg !== 'default' && avFg !== '0') {
+      avActions.push({
+        label: t('Turn off Frame Generation'),
+        action: 'disable-frame-generation',
+        primary: avActions.length === 0,
+      })
+    }
+    if (config.launch.useMfgUnlocker) {
+      avActions.push({
+        label: t('Turn off built-in MFG-Unlocker'),
+        action: 'disable-mfg-unlocker',
+        primary: avActions.length === 0,
+      })
+    }
+    const int8 = String(config.launch.dlssInt8 ?? 'off').trim().toLowerCase()
+    if (
+      /DLSS INT8 Off/i.test(raw) ||
+      /dlss int8 provides frame generation/i.test(raw) ||
+      (int8 !== '' && int8 !== 'off') ||
+      (typeof midVramInt8FgIsRisky === 'function' && midVramInt8FgIsRisky())
+    ) {
+      avActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
+    }
+    if (!config.launch.disableNativeMods) {
+      avActions.push({
+        label: t('Turn off native mods'),
+        action: 'disable-native-mods',
+        primary: avActions.length === 0,
+      })
+    }
+    if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
+      avActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
+    }
+    const avRr = String(settingValue('ray_reconstruction') ?? '').toLowerCase()
+    if (avRr === 'on') {
+      avActions.push({ label: t('Turn off Ray Reconstruction'), action: 'disable-ray-reconstruction' })
+    }
+    if (config.launch.asyncCompute) {
+      avActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
+    }
+    if (setupChecks.some(c => c.id === 'pagefile' && c.fix)) {
+      avActions.push({
+        label: 'Set Pagefile to System Managed',
+        action: 'setup-pagefile',
+        primary: avActions.length === 0,
+      })
+    }
+    if (!config.launch.gpuCrashDiagnostics) {
+      avActions.push({ label: t('Turn on GPU crash details'), action: 'enable-gpu-crash-diagnostics' })
+    }
+    if (setupChecks.some(c => c.id === 'nvprofile' && c.fix)) {
+      avActions.push({ label: t('Apply NVIDIA profile'), action: 'setup-nvprofile' })
+    }
+    if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
+      avActions.push({ label: t('Turn on HAGS'), action: 'setup-hags' })
+    }
+    if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+      avActions.push({ label: t('Get the latest driver'), action: 'setup-driver' })
+    }
+    if (
+      setupChecks.some(
+        c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
+      )
+    ) {
+      avActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+    }
+    avActions.push({
+      label: t('Play again'),
+      action: 'play-anyway',
+      primary: avActions.length === 0,
+    })
+    avActions.push(logs)
+    return { text: raw, actions: avActions }
+  }
+  if (/inside game code/i.test(raw) || /restore unmodified.*\.rpf/i.test(raw)) {
+    const crashActions: NoticeAction[] = []
+    if (config.launch.console === 'series-x') {
+      crashActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
+    }
+    if (typeof midVramSeriesX4kIsRisky === 'function' && midVramSeriesX4kIsRisky()) {
+      crashActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
+    }
+    if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
+      crashActions.push({
+        label: t('Switch to FG 2×'),
+        action: 'apply-best-preset',
+        primary: crashActions.length === 0,
+      })
+    } else if (typeof seriesXNativeIsRisky === 'function' && seriesXNativeIsRisky()) {
+      crashActions.push({
+        label: t(typeof nativeQualityCta === 'function' ? nativeQualityCta() : 'Switch to DLSS Quality'),
+        action: 'apply-best-preset',
+        primary: crashActions.length === 0,
+      })
+    } else if (typeof familyDriftIsActive === 'function' && familyDriftIsActive()) {
+      crashActions.push({
+        label: t(typeof familyDriftCta === 'function' ? familyDriftCta() : 'Apply RTX preset'),
+        action: 'apply-best-preset',
+        primary: crashActions.length === 0,
+      })
+    }
+    const gameCodeFg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
+    if (gameCodeFg !== 'off' && gameCodeFg !== 'default' && gameCodeFg !== '0') {
+      crashActions.push({
+        label: t('Turn off Frame Generation'),
+        action: 'disable-frame-generation',
+        primary: crashActions.length === 0,
+      })
+    }
+    if (config.launch.useMfgUnlocker) {
+      crashActions.push({
+        label: t('Turn off built-in MFG-Unlocker'),
+        action: 'disable-mfg-unlocker',
+        primary: crashActions.length === 0,
+      })
+    }
+    const int8 = String(config.launch.dlssInt8 ?? 'off').trim().toLowerCase()
+    if (
+      /DLSS INT8 Off/i.test(raw) ||
+      (int8 !== '' && int8 !== 'off') ||
+      (typeof midVramInt8FgIsRisky === 'function' && midVramInt8FgIsRisky())
+    ) {
+      crashActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
+    }
+    if (!config.launch.disableNativeMods) {
+      crashActions.push({
+        label: t('Turn off native mods'),
+        action: 'disable-native-mods',
+        primary: crashActions.length === 0,
+      })
+    }
+    if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
+      crashActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
+    }
+    const gameCodeRr = String(settingValue('ray_reconstruction') ?? '').toLowerCase()
+    if (gameCodeRr === 'on') {
+      crashActions.push({ label: t('Turn off Ray Reconstruction'), action: 'disable-ray-reconstruction' })
+    }
+    if (config.launch.asyncCompute) {
+      crashActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
+    }
+    if (setupChecks.some(c => c.id === 'pagefile' && c.fix)) {
+      crashActions.push({
+        label: 'Set Pagefile to System Managed',
+        action: 'setup-pagefile',
+        primary: crashActions.length === 0,
+      })
+    }
+    if (!config.launch.gpuCrashDiagnostics) {
+      crashActions.push({ label: t('Turn on GPU crash details'), action: 'enable-gpu-crash-diagnostics' })
+    }
+    if (setupChecks.some(c => c.id === 'nvprofile' && c.fix)) {
+      crashActions.push({ label: t('Apply NVIDIA profile'), action: 'setup-nvprofile' })
+    }
+    if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
+      crashActions.push({ label: t('Turn on HAGS'), action: 'setup-hags' })
+    }
+    if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+      crashActions.push({ label: t('Get the latest driver'), action: 'setup-driver' })
+    }
+    const pick = !String(config.paths?.gameDir ?? '').trim()
+    crashActions.push({
+      label: t(pick ? 'Choose Folder' : 'Open Game & Paths'),
+      action: pick ? 'notice-pick-game' : 'notice-open-game',
+    })
+    crashActions.push({ label: t('Open Mods'), action: 'notice-open-mods' })
+    if (
+      setupChecks.some(
+        c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
+      )
+    ) {
+      crashActions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+    }
+    crashActions.push({
+      label: t('Play again'),
+      action: 'play-anyway',
+      primary: crashActions.length === 0,
+    })
+    crashActions.push(logs)
+    return { text: raw, actions: crashActions }
+  }
   // Refine the backend's diagnosis, never a code embedded in a panic or quoted game output.
   // In particular, 0xC0000409 alone says nothing about VRAM (#216).
+  const isLlvmOom = /LLVM ran out of memory/i.test(raw)
   const isPagefileOom = /^Windows ran out of virtual memory \/ pagefile/i.test(raw)
-  const gpuCode = /^GPU (?:failure|Driver Reset \/ Device Removed) \(0x(887a000[567])\)/i.exec(raw)?.[1]
+  const gpuCode =
+    /(?:GPU (?:failure|Driver Reset \/ Device Removed)|stopped after a reported GPU failure|Driver Reset).*?(?:0x|exit 0x)?(887a000[567])/i.exec(
+      raw,
+    )?.[1] ??
+    (/stopped after a reported GPU failure|Driver Reset \/ Device Removed/i.test(raw)
+      ? /0x(887a000[567])/i.exec(raw)?.[1] ?? '887a0006'
+      : undefined)
   const isVramOom = /^Out of VRAM\b/i.test(raw)
-  if (/internal VODKA error|0xc0000409/i.test(raw) && !isVramOom) {
+  // Keep bare 0xC0000409 as logs-only (#216). LLVM OOM and pagefile commit
+  // failures still get pagefile CTAs below even when the exit code is 0xC0000409.
+  if (/internal VODKA error|0xc0000409/i.test(raw) && !isVramOom && !isLlvmOom && !isPagefileOom && !gpuCode) {
+    const gpupref = setupChecks.find(c => c.id === 'gpupref')
+    if (gpupref?.fix) {
+      return {
+        text: raw,
+        actions: [
+          { label: t('Use High performance GPU'), action: 'setup-gpupref', primary: true },
+          { label: t('Open PC Setup'), action: 'notice-open-setup' },
+          logs,
+        ],
+      }
+    }
     return { text: raw, actions: [logs] }
   }
   const missingFixes = setupChecks.filter(isBulkSetupFix)
@@ -492,11 +1591,14 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     actions.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
   }
 
-  if (isPagefileOom) {
+  if (isPagefileOom || isLlvmOom) {
     const pf = setupChecks.find(c => c.id === 'pagefile')
     if (pf?.fix) {
+      const pagefileText = isPagefileOom
+        ? t('Windows ran out of virtual memory (os error 1455). {0} Click below to set your pagefile to System Managed, then restart Windows.', backendText(pf.detail))
+        : t('{0} Pipeline compile needs a large System Managed pagefile — set it below, close browsers, then try Play again.', raw)
       return {
-        text: t('Windows ran out of virtual memory (os error 1455). {0} Click below to set your pagefile to System Managed, then restart Windows.', backendText(pf.detail)),
+        text: pagefileText,
         actions: [
           { label: 'Set Pagefile to System Managed', action: 'setup-pagefile', primary: true },
           { label: 'Open PC Setup', action: 'notice-open-setup' },
@@ -504,11 +1606,28 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
         ],
       }
     }
+    const space = setupChecks.find(c => c.id === 'pagefile-space')
+    if (space?.fix) {
+      const spaceText = isPagefileOom
+        ? t('Windows ran out of virtual memory (os error 1455). Commit limit was exhausted. {0}', backendText(space.detail))
+        : t('{0} Commit limit was exhausted during pipeline compile. {1}', raw, backendText(space.detail))
+      return {
+        text: spaceText,
+        actions: [
+          { label: t('Open Storage settings'), action: 'setup-pagefile-space', primary: true },
+          { label: t('Open PC Setup'), action: 'notice-open-setup' },
+          { label: t('Open Logs Folder'), action: 'open-logs' },
+        ],
+      }
+    }
     const detail = pf?.status === 'warn'
       ? backendText(pf.detail)
       : t('Free up 20+ GB on your Windows drive (or add a pagefile on another SSD) and close browsers/heavy apps.')
+    const fallbackText = isPagefileOom
+      ? t('Windows ran out of virtual memory (os error 1455). Commit limit was exhausted. {0}', detail)
+      : t('{0} Commit limit was exhausted during pipeline compile. {1}', raw, detail)
     return {
-      text: t('Windows ran out of virtual memory (os error 1455). Commit limit was exhausted. {0}', detail),
+      text: fallbackText,
       actions: [
         { label: 'Open PC Setup', action: 'notice-open-setup' },
         { label: 'Open Logs Folder', action: 'open-logs' },
@@ -516,14 +1635,50 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     }
   }
 
+  const hags = setupChecks.find(c => c.id === 'hags')
+  if (
+    hags?.fix &&
+    /HAGS|Hardware[- ]Accelerated GPU Scheduling/i.test(raw)
+  ) {
+    return {
+      text: raw,
+      actions: [
+        { label: t('Turn on HAGS'), action: 'setup-hags', primary: true },
+        { label: t('Open PC Setup'), action: 'notice-open-setup' },
+        logs,
+      ],
+    }
+  }
+
   if (gpuCode || isVramOom) {
     const prefix = gpuCode ? t('GPU failure (0x{0})', gpuCode.toUpperCase()) : t('Out of video memory')
+    const pushHangSetupActions = (target: NoticeAction[]) => {
+      if (setupChecks.some(c => c.id === 'nvprofile' && c.fix)) {
+        target.push({ label: t('Apply NVIDIA profile'), action: 'setup-nvprofile' })
+      }
+      if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+        target.push({ label: t('Get the latest driver'), action: 'setup-driver' })
+      }
+      if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
+        target.push({ label: t('Turn on HAGS'), action: 'setup-hags' })
+      }
+      if (
+        setupChecks.some(
+          c => (c.id === 'overlays' || c.id === 'remappers') && (c.status === 'warn' || c.status === 'bad'),
+        )
+      ) {
+        target.push({ label: t('Open PC Setup'), action: 'notice-open-setup' })
+      }
+    }
 
     if (missingFixes.length > 0) {
       const names = missingFixes.map(c => t(c.title)).join(', ')
+      const hangFixActions = [...actions]
+      pushHangSetupActions(hangFixActions)
+      hangFixActions.push({ label: t('Open Logs Folder'), action: 'open-logs' })
       return {
         text: t('{0}. Review these items in PC Setup and try again: {1}.', prefix, names),
-        actions: [...actions, { label: t('Open Logs Folder'), action: 'open-logs' }],
+        actions: hangFixActions,
       }
     }
 
@@ -533,6 +1688,8 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (tex === 'default' || tex === 'full' || tex === '0') tips.push(t('lower Texture Detail (-1 or -2)'))
     const fg = String(settingValue('frame_generation') ?? 'off').toLowerCase()
     if (fg !== 'off' && fg !== 'default' && fg !== '0') tips.push(t('try Frame Generation Off'))
+    const rr = String(settingValue('ray_reconstruction') ?? '').toLowerCase()
+    if (rr === 'on') tips.push(t('turn off Ray Reconstruction'))
     const mode = String(settingValue('upscaler_mode') ?? '').toLowerCase()
     if (mode === 'native' || mode === 'ultra quality' || mode === 'quality') {
       tips.push(t('lower Upscaler Mode to Balanced or Performance'))
@@ -540,18 +1697,89 @@ function refineFailureNotice({ message: raw, startupError }: ProcessStatus): { t
     if (config.launch.console === 'series-x') {
       tips.push(t('try Series S profile to cut VRAM usage'))
     }
+    if (gpuKind() === 'amd' && gpuCode?.toLowerCase() === '887a0006' && config.launch.rt !== 'off') {
+      tips.push(t('For diagnosis, set the LARP_RT=off Windows environment variable before launch to test without hardware ray tracing.'))
+    }
     if (warnings.length > 0) {
       tips.push(t('check {0} in PC Setup', warnings.map(w => t(w.title)).join(', ')))
     }
     tips.push(t('close browsers and overlays (Discord, GeForce Experience, RivaTuner)'))
 
     const nextStep = tips.length > 0 ? t('To reduce GPU memory pressure: {0}.', tips.join('; ')) : ''
+    const vramActions: NoticeAction[] = []
+    if (config.launch.console === 'series-x') {
+      vramActions.push({ label: t('Switch to Series S'), action: 'switch-series-s', primary: true })
+    }
+    if (typeof midVramSeriesX4kIsRisky === 'function' && midVramSeriesX4kIsRisky()) {
+      vramActions.push({ label: t('Set Resolution to 1440p'), action: 'set-resolution-1440' })
+    }
+    if (typeof seriesXHighFgIsRisky === 'function' && seriesXHighFgIsRisky()) {
+      vramActions.push({
+        label: t('Switch to FG 2×'),
+        action: 'apply-best-preset',
+        primary: vramActions.length === 0,
+      })
+    } else if (typeof seriesXNativeIsRisky === 'function' && seriesXNativeIsRisky()) {
+      vramActions.push({
+        label: t(typeof nativeQualityCta === 'function' ? nativeQualityCta() : 'Switch to DLSS Quality'),
+        action: 'apply-best-preset',
+        primary: vramActions.length === 0,
+      })
+    } else if (typeof familyDriftIsActive === 'function' && familyDriftIsActive()) {
+      vramActions.push({
+        label: t(typeof familyDriftCta === 'function' ? familyDriftCta() : 'Apply RTX preset'),
+        action: 'apply-best-preset',
+        primary: vramActions.length === 0,
+      })
+    }
+    if (fg !== 'off' && fg !== 'default' && fg !== '0') {
+      vramActions.push({
+        label: t('Turn off Frame Generation'),
+        action: 'disable-frame-generation',
+        primary: vramActions.length === 0,
+      })
+    }
+    if (config.launch.useMfgUnlocker) {
+      vramActions.push({
+        label: t('Turn off built-in MFG-Unlocker'),
+        action: 'disable-mfg-unlocker',
+        primary: vramActions.length === 0,
+      })
+    }
+    if (typeof fgWithVsyncIsRisky === 'function' && fgWithVsyncIsRisky()) {
+      vramActions.push({ label: t('Turn off VSync'), action: 'disable-vsync' })
+    }
+    if (typeof midVramInt8FgIsRisky === 'function' && midVramInt8FgIsRisky()) {
+      vramActions.push({ label: t('Turn off DLSS INT8'), action: 'disable-dlss-int8' })
+    }
+    if (rr === 'on') {
+      vramActions.push({ label: t('Turn off Ray Reconstruction'), action: 'disable-ray-reconstruction' })
+    }
+    if (mode === 'native' || mode === 'ultra quality' || mode === 'quality') {
+      vramActions.push({ label: t('Set Upscaler to Balanced'), action: 'set-upscaler-balanced' })
+    }
+    if (tex === 'default' || tex === 'full' || tex === '0') {
+      vramActions.push({ label: t('Set Texture Detail −2'), action: 'set-texture-2-levels-down' })
+    }
+    vramActions.push({
+      label: t('Open Graphics Settings'),
+      action: 'notice-open-graphics',
+      primary: vramActions.length === 0,
+    })
+    if (!config.launch.gpuCrashDiagnostics) {
+      vramActions.push({ label: t('Turn on GPU crash details'), action: 'enable-gpu-crash-diagnostics' })
+    }
+    if (config.launch.asyncCompute) {
+      vramActions.push({ label: t('Turn off Async Compute'), action: 'disable-async-compute' })
+    }
+    if (gpuKind() === 'amd' && gpuCode?.toLowerCase() === '887a0006' && config.launch.rt !== 'off') {
+      vramActions.push({ label: t('Set LARP_RT=off'), action: 'disable-larp-rt' })
+    }
+    pushHangSetupActions(vramActions)
+    vramActions.push({ label: t('Open Logs Folder'), action: 'open-logs' })
     return {
       text: t('{0}. {1} If this continues, share your logs.', prefix, nextStep),
-      actions: [
-        { label: t('Open Graphics Settings'), action: 'notice-open-graphics', primary: true },
-        { label: t('Open Logs Folder'), action: 'open-logs' },
-      ],
+      actions: vramActions,
     }
   }
 
@@ -1131,6 +2359,14 @@ function updateShaderDrawer(): void {
   if (cElapsed) {
     cElapsed.textContent = telemetry.startedAt ? formatDuration(Date.now() - telemetry.startedAt) : '00:00'
   }
+  const tipEl = el('shader-tip')
+  if (tipEl) {
+    const showTip = (hardware?.logicalCores ?? 0) >= 16
+    tipEl.hidden = !showTip
+    if (showTip) {
+      tipEl.textContent = t('5950X-class CPUs need a ~32 GB pagefile for Prepare — close browsers; Full vs Balanced is under Settings → Advanced.')
+    }
+  }
 }
 
 function renderFirstRunSetup(): string {
@@ -1143,6 +2379,12 @@ function renderFirstRunSetup(): string {
       : pathStates.cacheDir.state !== 'ok'
         ? t('Cache directory: {0}', backendText(pathStates.cacheDir.detail))
         : ''
+  const setupProblems = setupChecks.filter(c => c.status === 'bad' || c.status === 'warn').length
+  const reviewPcLabel = setupProblems > 0
+    ? t('Review PC recommendations ({0})', setupProblems)
+    : t('Review PC recommendations')
+  const midVramNvidiaCta =
+    step1Done && step2Done && !extraIssue && isNvidiaGpu() && isMidVramDesktop(vramGiB())
 
   return `
     <section class="onboarding-card" aria-label="${tx('First-time setup')}">
@@ -1182,8 +2424,21 @@ function renderFirstRunSetup(): string {
             </div>`
           : ''
       }
+      ${
+        midVramNvidiaCta
+          ? `<div class="callout" role="note">
+              <div class="callout-body">
+                <span class="callout-icon">${icons.spark}</span>
+                <p class="callout-text">${tx('Recommended for ~12 GB NVIDIA (e.g. RTX 3080): Series X · DLSS Quality + FG 2× + Reflex · MFG/RR/INT8/async Off.')}</p>
+              </div>
+              <div class="callout-actions">
+                <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx('Apply Series X · DLSS Quality + FG 2× + Reflex · MFG/RR/INT8/async Off')}</button>
+              </div>
+            </div>`
+          : ''
+      }
       <button type="button" class="link-btn review-pc" id="review-pc" data-tab="Setup">
-        ${icons.setup}<span>${tx('Review PC recommendations')}</span>
+        ${icons.setup}<span>${esc(reviewPcLabel)}</span>
       </button>
     </section>`
 }
@@ -1198,8 +2453,51 @@ function renderMfgBannerOnPlay(): string {
 
   if (!stack.checked) return ''
 
+  // RTX 50: Streamline-only — never nag for / enable MFG-Unlocker.
+  if (!stack.mfgRequired) {
+    const ready = stack.streamlineReady
+    if (ready && usingDlssFg) return ''
+    return `
+    <div class="mfg-inline-bar${ready ? '' : ' is-missing'}">
+      <div class="mfg-inline-info">
+        <span class="dot ${ready ? 'ok' : 'warn'}"></span>
+        <span>
+          <strong>NVIDIA Streamline</strong>
+          <span class="mfg-inline-sub">${tx('DLSS frame generation and NVIDIA Reflex.')}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        ${
+          ready
+            ? `<button type="button" class="btn sm" data-action="apply-best-preset">${tx('Enable DLSS FG 2×')}</button>`
+            : `<button type="button" class="btn sm primary" data-action="install-dlss-fg">
+                ${icons.download}<span>${tx('Install {0}', 'Streamline')}</span>
+              </button>`
+        }
+      </div>
+    </div>`
+  }
+
   if (stack.streamlineReady && stack.mfgReady) {
     const enabled = config.launch.useMfgUnlocker
+    // Play copy is FG-specific; Settings extraAction / helper treat any mid-VRAM MFG On as risky (match Apply).
+    if (midVramMfgIsRisky() && usingDlssFg) {
+      return `
+      <div class="mfg-inline-bar is-missing">
+        <div class="mfg-inline-info">
+          <span class="dot warn"></span>
+          <span>
+            <strong>MFG-Unlocker v1.7.3</strong>
+            <span class="mfg-inline-sub">${tx(
+              'On ~10–12 GB cards, built-in MFG-Unlocker with DLSS Frame Generation adds VRAM pressure. Prefer MFG Off.',
+            )}</span>
+          </span>
+        </div>
+        <div class="mfg-inline-actions">
+          <button type="button" class="btn sm primary" data-action="disable-mfg-unlocker">${tx('Turn off built-in MFG-Unlocker')}</button>
+        </div>
+      </div>`
+    }
     return `
       <div class="mfg-inline-bar">
         <div class="mfg-inline-info">
@@ -1243,6 +2541,63 @@ function renderMfgBannerOnPlay(): string {
     </div>`
 }
 
+function renderAgilityBannerOnPlay(): string {
+  if (!runtimesChecked) return ''
+  const agility = packages.find(pkg => pkg.id === 'agility')
+  if (!agility) return ''
+  const missing = agility.status === 'Missing' || agility.missing.length > 0
+  const mismatched = agility.mismatched.length > 0
+  if (!missing && !mismatched) return ''
+  const unavailable = !config.paths?.larpExe
+  const disabled = unavailable || runtimeBusy || isBusyProcess() || updateInstalling
+  const repair = mismatched
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Direct3D 12 Agility SDK')}</strong>
+          <span class="mfg-inline-sub">${
+            repair
+              ? tx('D3D12Core.dll next to vodka.exe does not match the verified Agility SDK. Repair it before Play (0x887E0003).')
+              : tx('Play needs D3D12Core.dll beside vodka.exe. Install the Agility SDK from Runtimes.')
+          }</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-runtime="agility" data-unavailable="${unavailable}"${disabled ? ' disabled' : ''}>
+          ${icons.download}<span>${tx(repair ? 'Repair Agility SDK' : 'Install Agility SDK')}</span>
+        </button>
+      </div>
+    </div>`
+}
+
+function renderSdlBannerOnPlay(): string {
+  if (!runtimesChecked || config.launch.dsInput !== 'sdl') return ''
+  const sdl = packages.find(pkg => pkg.id === 'sdl')
+  if (!sdl) return ''
+  const dllBad = sdl.missing.includes('SDL3.dll') || sdl.mismatched.includes('SDL3.dll')
+  if (!dllBad && sdl.status !== 'Missing') return ''
+  const unavailable = !config.paths?.larpExe
+  const disabled = unavailable || runtimeBusy || isBusyProcess() || updateInstalling
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('SDL3.dll')}</strong>
+          <span class="mfg-inline-sub">${tx('SDL PlayStation input needs SDL3.dll next to vodka.exe. Install it or switch to Auto.')}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-runtime="sdl" data-unavailable="${unavailable}"${disabled ? ' disabled' : ''}>
+          ${icons.download}<span>${tx('Install SDL3')}</span>
+        </button>
+        <button type="button" class="btn sm" data-action="ds-input-auto">${tx('Switch to Auto')}</button>
+      </div>
+    </div>`
+}
+
 function renderXessBannerOnPlay(): string {
   if (!runtimesChecked) return ''
   const up = settingValue('upscaler')
@@ -1272,6 +2627,939 @@ function renderXessBannerOnPlay(): string {
     </div>`
 }
 
+function renderFeatureRuntimeBannersOnPlay(): string {
+  const unavailable = !config.paths.larpExe
+  const disabled = unavailable || runtimeBusy || isBusyProcess() || updateInstalling
+  return missingEnabledFeatureRuntimes()
+    .filter(({ id }) => id !== 'xess')
+    .map(({ id, label }) => `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${esc(label)}</strong>
+          <span class="mfg-inline-sub">${tx('Install {0} to use this option.', label)}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-runtime="${esc(id)}" data-unavailable="${unavailable}"${disabled ? ' disabled' : ''}>
+          ${icons.download}<span>${tx('Install {0}', label)}</span>
+        </button>
+      </div>
+    </div>`)
+    .join('')
+}
+
+function renderRecommendedRuntimesBannerOnPlay(): string {
+  if (!runtimesChecked) return ''
+  const { pending } = selectedRuntimes()
+  if (pending.length < 2) return ''
+  const unavailable = !config.paths.larpExe
+  const disabled = unavailable || runtimeBusy || isBusyProcess() || updateInstalling
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Install recommended')}</strong>
+          <span class="mfg-inline-sub">${tx('Missing runtimes: {0}', pending.length)}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-runtime="all" data-unavailable="${unavailable}"${disabled ? ' disabled' : ''}>
+          ${icons.download}<span>${tx('Install recommended')}</span>
+        </button>
+      </div>
+    </div>`
+}
+
+function renderNvprofileBannerOnPlay(): string {
+  if (!isNvidiaGpu() || !isMidVramDesktop(vramGiB())) return ''
+  const check = setupChecks.find(c => c.id === 'nvprofile')
+  if (check?.status !== 'warn' || !check.fix) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('NVIDIA shader cache profile')}</strong>
+          <span class="mfg-inline-sub">${tx('Set the NVIDIA shader-heap profile bit for fewer 0x887A0005 resets on 8–12 GB cards.')}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="setup-nvprofile">${tx('Apply NVIDIA profile')}</button>
+      </div>
+    </div>`
+}
+
+function renderMmcssBannerOnPlay(): string {
+  const check = setupChecks.find(c => c.id === 'mmcss')
+  if (!check?.fix || (check.status !== 'warn' && check.status !== 'bad')) return ''
+  const sub = check.detail
+    ? backendText(check.detail)
+    : t('Windows MMCSS is stopped or disabled. The mixer cannot use Pro Audio priority — audio crackle is likely.')
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx(check.title)}</strong>
+          <span class="mfg-inline-sub">${esc(sub)}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="setup-mmcss">${tx('Start MMCSS')}</button>
+      </div>
+    </div>`
+}
+
+function renderHagsBannerOnPlay(): string {
+  if (!isNvidiaGpu()) return ''
+  const check = setupChecks.find(c => c.id === 'hags')
+  if (check?.status !== 'warn' || !check.fix) return ''
+  const fgVal = settingValue('frame_generation')
+  const fgActive = fgVal !== 'default' && fgVal !== 'off'
+  let sub = check.detail ? backendText(check.detail) : ''
+  if (fgActive) {
+    const fgNote = tx('Frame Generation is on: turn on HAGS, then restart Windows.')
+    sub = sub ? `${sub} ${fgNote}` : fgNote
+  }
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx(check.title)}</strong>
+          <span class="mfg-inline-sub">${sub}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="setup-hags">${tx('Turn on HAGS')}</button>
+      </div>
+    </div>`
+}
+
+function renderNvidiaDriverBannerOnPlay(): string {
+  if (!isNvidiaGpu()) return ''
+  const check = setupChecks.find(c => c.id === 'driver')
+  if (check?.status !== 'warn' || !check.fix) return ''
+  const sub = check.detail ? backendText(check.detail) : ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx(check.title)}</strong>
+          <span class="mfg-inline-sub">${sub}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="setup-driver">${tx('Get the latest driver')}</button>
+      </div>
+    </div>`
+}
+
+function renderForeignShadersBannerOnPlay(): string {
+  const check = setupChecks.find(c => c.id === 'shaders')
+  if (!check?.fix || (check.status !== 'warn' && check.status !== 'bad')) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('shader-replace folder')}</strong>
+          <span class="mfg-inline-sub">${esc(backendText(check.detail) || t('Foreign shader packs (Victory / LarpCity) cause missing pipelines and a black 3D world. Remove them, then run Prepare Shaders once.'))}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="setup-shaders">${tx('Remove foreign shaders')}</button>
+      </div>
+    </div>`
+}
+
+function renderGamefilesBannerOnPlay(): string {
+  const check = setupChecks.find(c => c.id === 'gamefiles')
+  if (!check || (check.status !== 'bad' && check.status !== 'warn')) return ''
+  const sub = check.detail
+    ? backendText(check.detail)
+    : tx('The game folder is missing required files. Point Settings → Game & Paths at a complete dump.')
+  const pick = !config.paths.gameDir
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx(check.title || 'Game files')}</strong>
+          <span class="mfg-inline-sub">${esc(sub)}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="${pick ? 'notice-pick-game' : 'notice-open-game'}">${tx(pick ? 'Choose Folder' : 'Open Game & Paths')}</button>
+      </div>
+    </div>`
+}
+
+function renderMemoryBannerOnPlay(): string {
+  const check = setupChecks.find(c => c.id === 'memory')
+  if (!check || (check.status !== 'warn' && check.status !== 'bad')) return ''
+  const sub = check.detail
+    ? backendText(check.detail)
+    : tx('Keep at least 20 GB free on the shader cache drive and leave the pagefile System Managed.')
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx(check.title || 'Memory and disk')}</strong>
+          <span class="mfg-inline-sub">${esc(sub)}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="notice-open-setup">${tx('Open PC Setup')}</button>
+      </div>
+    </div>`
+}
+
+function renderCpuBannerOnPlay(): string {
+  const check = setupChecks.find(c => c.id === 'cpu')
+  if (check?.status !== 'bad') return ''
+  const sub = check.detail
+    ? backendText(check.detail)
+    : tx('This VODKA build needs an x86-64-v3 CPU (AVX2 or newer). Play will fail with illegal instruction 0xC000001D.')
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx(check.title || 'CPU')}</strong>
+          <span class="mfg-inline-sub">${esc(sub)}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="notice-open-setup">${tx('Open PC Setup')}</button>
+      </div>
+    </div>`
+}
+
+function renderPagefileBannerOnPlay(): string {
+  const pagefile = setupChecks.find(c => c.id === 'pagefile')
+  if (pagefile?.fix && (pagefile.status === 'bad' || pagefile.status === 'warn')) {
+    const sub = pagefile.detail
+      ? backendText(pagefile.detail)
+      : tx('The game and shader compiler need a System Managed pagefile — without it, Prepare can crash with os error 1455 / 0xC0000409.')
+    return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx(pagefile.title || 'Windows pagefile')}</strong>
+          <span class="mfg-inline-sub">${esc(sub)}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="setup-pagefile">${tx('Set Pagefile to System Managed')}</button>
+      </div>
+    </div>`
+  }
+  const space = setupChecks.find(c => c.id === 'pagefile-space')
+  if (space?.fix && (space.status === 'warn' || space.status === 'bad')) {
+    const sub = space.detail
+      ? backendText(space.detail)
+      : tx('Free up 20+ GB on your Windows drive (or add a pagefile on another SSD) and close browsers/heavy apps.')
+    return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx(space.title || 'Windows pagefile')}</strong>
+          <span class="mfg-inline-sub">${esc(sub)}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="setup-pagefile-space">${tx('Open Storage settings')}</button>
+      </div>
+    </div>`
+  }
+  return ''
+}
+
+function renderVramUnknownBannerOnPlay(): string {
+  if (!vramUnknown()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('VRAM unknown')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            '{0} · VRAM unknown (DXGI reported 0 GB). Series profile recommendations need a real VRAM reading.',
+            compactGpuName(hardware?.gpu) || 'GPU',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="notice-open-setup">${tx('Open PC Setup')}</button>
+      </div>
+    </div>`
+}
+
+function renderLaptopGpuBannerOnPlay(): string {
+  if (!isLaptopGpu() || config.launch.console !== 'series-x') return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Laptop GPU')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'Laptop GPUs share TGP with the display — prefer Series S or Quality upscaling if thermals or battery suffer.',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="switch-series-s">${tx('Switch to Series S')}</button>
+      </div>
+    </div>`
+}
+
+function renderGpuPreferenceBannerOnPlay(): string {
+  const check = setupChecks.find(c => c.id === 'gpupref')
+  if (check?.status !== 'warn' || !check.fix) return ''
+  const sub = check.detail
+    ? backendText(check.detail)
+    : tx(
+        'This PC has more than one GPU. Windows may run the game on the integrated one (very slow, or 0xC0000409 crashes).',
+      )
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('GPU used by vodka.exe')}</strong>
+          <span class="mfg-inline-sub">${sub}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="setup-gpupref">${tx('Use High performance GPU')}</button>
+      </div>
+    </div>`
+}
+
+function renderAmdGpuBannerOnPlay(): string {
+  if (gpuKind() !== 'amd') return ''
+  const check = setupChecks.find(c => c.id === 'gpu')
+  const sub = check?.detail
+    ? backendText(check.detail)
+    : tx('AMD Radeon is experimental. Prefer Series S, keep the driver current, and close overlays. Shader-compiler crashes (0xC0000005) are often fixed that way.')
+  const seriesX = config.launch.console === 'series-x'
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('AMD Radeon (Experimental)')}</strong>
+          <span class="mfg-inline-sub">${esc(sub)}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        ${
+          seriesX
+            ? `<button type="button" class="btn sm primary" data-action="switch-series-s">${tx('Switch to Series S')}</button>`
+            : `<button type="button" class="btn sm primary" data-action="open-amd-driver">${tx('Get the latest AMD driver')}</button>`
+        }
+      </div>
+    </div>`
+}
+
+function renderPrepareBannerOnPlay(): string {
+  const lazy = Boolean(config.launch.lazyPipelines)
+  if (config.launch.prepareMode === 'full' && !lazy) return ''
+  const sub =
+    lazy && config.launch.prepareMode === 'full'
+      ? tx('Lazy Pipeline Compilation is on. Turn it off after a Full Prepare so new areas hitch less.')
+      : tx('Set Prepare Shaders to Full and turn Lazy Pipeline Compilation Off so new areas hitch less after Prepare.')
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Shader preparation is not Full')}</strong>
+          <span class="mfg-inline-sub">${sub}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="prepare-full">${tx('Set Prepare Full')}</button>
+      </div>
+    </div>`
+}
+
+function highCoreSubrenderIsLow(): boolean {
+  return (hardware?.logicalCores ?? 0) >= 16 && config.launch.subrenderWorkers < 8
+}
+
+function renderSubrenderBannerOnPlay(): string {
+  if (!highCoreSubrenderIsLow()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Rendering threads')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'CPU threads used for rendering. Use 8 on 16-core and larger CPUs (e.g. Ryzen 9 5950X).',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="set-subrender-8">${tx('Set Rendering threads to 8')}</button>
+      </div>
+    </div>`
+}
+
+function midVramSeriesX4kIsRisky(): boolean {
+  return midVramSeriesX4kRisky({
+    console: config.launch.console,
+    vramGiB: vramGiB(),
+    resolution: String(config.launch.resolution ?? ''),
+  })
+}
+
+function renderMidVram4kBannerOnPlay(): string {
+  if (!midVramSeriesX4kIsRisky()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Resolution')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            '~12 GB Series X (e.g. RTX 3080): DLSS Quality + FG 2× + Reflex · MFG/RR/INT8/async Off; prefer 1440p.',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="set-resolution-1440">${tx('Set Resolution to 1440p')}</button>
+      </div>
+    </div>`
+}
+
+function renderGpuCrashDiagnosticsBannerOnPlay(): string {
+  if (!isMidVramDesktop(vramGiB()) || config.launch.gpuCrashDiagnostics) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('GPU crash details')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'On ~10–12 GB cards, turn on GPU crash details before chasing Out of VRAM or 0x887A0005–7 hangs — then share launcher.log.',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="enable-gpu-crash-diagnostics">${tx('Turn on GPU crash details')}</button>
+      </div>
+    </div>`
+}
+
+function midVramAsyncIsRisky(): boolean {
+  return midVramAsyncComputeRisky({
+    vramGiB: vramGiB(),
+    asyncCompute: config.launch.asyncCompute,
+  })
+}
+
+function midVramMfgIsRisky(): boolean {
+  return midVramMfgUnlockerRisky({
+    vramGiB: vramGiB(),
+    useMfgUnlocker: config.launch.useMfgUnlocker,
+    frameGeneration: settingValue('frame_generation'),
+    frameGenerator: settingValue('frame_generator'),
+  })
+}
+
+function renderAsyncComputeBannerOnPlay(): string {
+  if (!midVramAsyncIsRisky()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Async Compute Queue')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'On ~10–12 GB cards, turn off Async Compute if you hit GPU driver resets (0x887A0005–7).',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="disable-async-compute">${tx('Turn off Async Compute')}</button>
+      </div>
+    </div>`
+}
+
+function lowVramTextureIsHigh(): boolean {
+  const vram = vramGiB()
+  if (!(vram > 0 && vram < 7)) return false
+  const tex = String(settingValue('texture_detail') ?? 'default').toLowerCase()
+  return tex !== '1 level down' && tex !== '2 levels down'
+}
+
+function renderLowVramTextureBannerOnPlay(): string {
+  if (!lowVramTextureIsHigh()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Texture Detail')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'Under 7 GB VRAM, Texture Detail −2 levels avoids black/blurry textures and Out of VRAM crashes.',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="set-texture-2-levels-down">${tx('Set Texture Detail −2')}</button>
+      </div>
+    </div>`
+}
+
+function renderInt8FgBannerOnPlay(): string {
+  if (!midVramInt8FgIsRisky()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('DLSS INT8')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'DLSS INT8 with Frame Generation on ~10–12 GB NVIDIA (e.g. RTX 3080) often crashes in game code. Prefer DLSS INT8 Off or Frame Generation Off.',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="disable-dlss-int8">${tx('Turn off DLSS INT8')}</button>
+      </div>
+    </div>`
+}
+
+function renderRayReconstructionBannerOnPlay(): string {
+  if (!midVramRrIsRisky()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Ray Reconstruction')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'Ray Reconstruction on ~10–12 GB NVIDIA (e.g. RTX 3080) often causes 0x887A0006 device removals. Prefer Off.',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="disable-ray-reconstruction">${tx('Turn off Ray Reconstruction')}</button>
+      </div>
+    </div>`
+}
+
+function renderUltrawideBannerOnPlay(): string {
+  if (ultrawideResolutionIsRisky()) {
+    return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Ultrawide')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'Ultrawide with a fixed Resolution undersizes the back-buffer and can assert (0x80000003). Set Resolution to Default.',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="ultrawide-resolution-default">${tx('Set Resolution to Default')}</button>
+      </div>
+    </div>`
+  }
+  if (ultrawideFgIsRisky()) {
+    return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Ultrawide')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'Ultrawide + Frame Generation often presents no generated frames and burns VRAM on ~12 GB cards. Prefer Frame Generation Off.',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="disable-frame-generation">${tx('Turn off Frame Generation')}</button>
+      </div>
+    </div>`
+  }
+  return ''
+}
+
+function nativeQualityCopy(): string {
+  const kind = gpuKind()
+  if (kind === 'nvidia') return 'Native/DLAA on Series X is tight on ~12 GB cards (e.g. RTX 3080). Prefer DLSS Quality.'
+  if (kind === 'intel') return 'Native upscaling on Series X is tight on ~12 GB cards. Prefer XeSS Quality.'
+  return 'Native upscaling on Series X is tight on ~12 GB cards. Prefer FSR Quality.'
+}
+
+function nativeQualityCta(): string {
+  const kind = gpuKind()
+  if (kind === 'nvidia') return 'Switch to DLSS Quality'
+  if (kind === 'intel') return 'Switch to XeSS Quality'
+  return 'Switch to FSR Quality'
+}
+
+function familyDriftIsActive(): boolean {
+  return graphicsStackFamilyDrift({
+    kind: gpuKind(),
+    upscaler: settingValue('upscaler'),
+    frameGeneration: settingValue('frame_generation'),
+    frameGenerator: settingValue('frame_generator'),
+  })
+}
+
+function familyDriftCopy(): string {
+  const kind = gpuKind()
+  if (kind === 'nvidia') return 'Use DLSS frame generation for smoother motion on RTX cards.'
+  if (kind === 'intel') return 'Use XeSS Quality with 2× frame generation on Intel Arc.'
+  if (kind === 'amd') return 'Use FSR on Radeon. DLSS requires an NVIDIA RTX card.'
+  return 'Try FSR Quality with 2× frame generation on AMD or Intel.'
+}
+
+function familyDriftCta(): string {
+  const kind = gpuKind()
+  if (kind === 'nvidia') return 'Apply RTX preset'
+  if (kind === 'intel') return 'Apply XeSS 2× Setup'
+  return 'Apply FSR 2× Setup'
+}
+
+function renderSeriesSNativeBannerOnPlay(): string {
+  if (!seriesSNativeIsRisky()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Upscaler')}</strong>
+          <span class="mfg-inline-sub">${tx('Native/DLAA on Series S can assert (+0x2219650). Prefer Quality or Performance.')}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="set-upscaler-quality">${tx('Set Upscaler to Quality')}</button>
+      </div>
+    </div>`
+}
+
+function renderNativeBannerOnPlay(): string {
+  if (!seriesXNativeIsRisky()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Upscaler')}</strong>
+          <span class="mfg-inline-sub">${tx(nativeQualityCopy())}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx(nativeQualityCta())}</button>
+      </div>
+    </div>`
+}
+
+function renderFg34BannerOnPlay(): string {
+  if (!seriesXHighFgIsRisky()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Frame generation')}</strong>
+          <span class="mfg-inline-sub">${tx('Frame Generation 3×/4× is heavy on ~12 GB Series X. Prefer 2×.')}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx('Switch to FG 2×')}</button>
+      </div>
+    </div>`
+}
+
+function renderFamilyDriftBannerOnPlay(): string {
+  if (!familyDriftIsActive()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Graphics not tuned for this PC')}</strong>
+          <span class="mfg-inline-sub">${tx(familyDriftCopy())}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx(familyDriftCta())}</button>
+      </div>
+    </div>`
+}
+
+function nvidiaFgWithoutReflex(): boolean {
+  if (!isNvidiaGpu()) return false
+  const fg = settingValue('frame_generation')
+  if (fg === 'default' || fg === 'off') return false
+  const reflex = settingValue('reflex')
+  return reflex === 'default' || reflex === 'off'
+}
+
+function renderReflexBannerOnPlay(): string {
+  if (!nvidiaFgWithoutReflex()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('NVIDIA Reflex')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'Frame Generation without NVIDIA Reflex adds latency. Turn Reflex On (or Boost).',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="enable-reflex">${tx('Turn on NVIDIA Reflex')}</button>
+      </div>
+    </div>`
+}
+
+function fgWithVsyncIsRisky(): boolean {
+  const fg = settingValue('frame_generation')
+  if (fg === 'default' || fg === 'off') return false
+  return Boolean(config.launch.vsync)
+}
+
+function renderVsyncFgBannerOnPlay(): string {
+  if (!fgWithVsyncIsRisky()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('VSync')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'Frame Generation with VSync on adds latency. Prefer VSync Off (Allow tearing stays available for lower delay).',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="disable-vsync">${tx('Turn off VSync')}</button>
+      </div>
+    </div>`
+}
+
+function fgWithoutAllowTearing(): boolean {
+  const fg = settingValue('frame_generation')
+  if (fg === 'default' || fg === 'off') return false
+  if (config.launch.vsync) return false
+  return !config.launch.allowTearing
+}
+
+function renderAllowTearingBannerOnPlay(): string {
+  if (!fgWithoutAllowTearing()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Allow tearing')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'Frame Generation with VSync Off still benefits from Allow tearing for lower input delay.',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="enable-allow-tearing">${tx('Turn on Allow tearing')}</button>
+      </div>
+    </div>`
+}
+
+function renderHdrBannerOnPlay(): string {
+  if (settingValue('hdr') !== 'on') return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('HDR')}</strong>
+          <span class="mfg-inline-sub">${tx('HDR is on in the game — enable HDR in Windows Display settings first, then restart Play.')}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="notice-open-graphics">${tx('Open Graphics Settings')}</button>
+      </div>
+    </div>`
+}
+
+function renderNativeModsBannerOnPlay(): string {
+  if (config.launch.disableNativeMods) return ''
+  const extra = String(config.paths.modsDir ?? '').trim()
+  const files = mods?.mods?.length ?? 0
+  if (!extra && files === 0) return ''
+  const sub = extra
+    ? tx('An extra mods folder is in use. ASI/DLL mods can crash Play (0xC0000005). Turn off native mods to test a clean launch.')
+    : tx('Native ASI/DLL mods are loaded. If Play crashes in game code, turn them off and try again.')
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Native mods')}</strong>
+          <span class="mfg-inline-sub">${sub}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="disable-native-mods">${tx('Turn off native mods')}</button>
+      </div>
+    </div>`
+}
+
+function renderDualSenseBannerOnPlay(): string {
+  if (config.launch.dsInput === 'sdl') {
+    return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('PlayStation input')}</strong>
+          <span class="mfg-inline-sub">${tx(
+            'Keyboard and mouse: SDL PlayStation input can register each press twice (including in the gym). Use Auto or Native if you play with KBM.',
+          )}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="ds-input-auto">${tx('Switch to Auto')}</button>
+      </div>
+    </div>`
+  }
+  if (config.launch.dsInput !== 'native') return ''
+  let sub = t('Native PlayStation input pauses other pads while a DualSense is connected. Adaptive triggers need Native or Auto, USB, and Steam Input off for VODKA.')
+  if (config.launch.dsTriggers) {
+    sub += ` ${t('In-game Vibration & Haptics Strength at 0 also mutes adaptive triggers. Keep it above 0.')}`
+  }
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('PlayStation input')}</strong>
+          <span class="mfg-inline-sub">${esc(sub)}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="ds-input-auto">${tx('Switch to Auto')}</button>
+      </div>
+    </div>`
+}
+
+function renderOverlayRemapperBannerOnPlay(): string {
+  const detailParts: string[] = []
+  let overlayWarn = false
+  let show = false
+  for (const id of ['overlays', 'remappers']) {
+    const check = setupChecks.find(c => c.id === id)
+    if (check && (check.status === 'warn' || check.status === 'bad')) {
+      show = true
+      if (id === 'overlays') overlayWarn = true
+      if (check.detail) detailParts.push(backendText(check.detail))
+    }
+  }
+  if (!show) return ''
+  const fgVal = settingValue('frame_generation')
+  const fgActive = fgVal !== 'default' && fgVal !== 'off'
+  let sub =
+    detailParts.length > 0
+      ? detailParts.join(' ')
+      : tx(
+          'Close RivaTuner, MSI Afterburner, or controller remappers before Play — they break Frame Generation and can double inputs.',
+        )
+  if (overlayWarn && fgActive) {
+    sub += ` ${tx('Frame Generation is on: close overlays first.')}`
+  }
+  sub += ` ${tx('If F10 leaves the cursor stuck, Alt+Tab back into the game or press F10 again.')}`
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Overlays / remappers')}</strong>
+          <span class="mfg-inline-sub">${sub}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="notice-open-setup">${tx('Open PC Setup')}</button>
+      </div>
+    </div>`
+}
+
+function presetDrift(): boolean {
+  if (vramUnknown()) return true
+  const stack = dlssFgStackState()
+  const nvidia = isNvidiaGpu()
+  return presetDriftFromState({
+    console: config.launch.console,
+    textureDetail: settingValue('texture_detail'),
+    vramGiB: vramGiB(),
+    upscaler: settingValue('upscaler'),
+    upscalerMode: settingValue('upscaler_mode'),
+    frameGeneration: settingValue('frame_generation'),
+    prepareMode: config.launch.prepareMode,
+    lazyPipelines: config.launch.lazyPipelines,
+    kind: gpuKind(),
+    frameGenerator: settingValue('frame_generator'),
+    reflex: settingValue('reflex'),
+    subrenderWorkers: config.launch.subrenderWorkers,
+    logicalCores: hardware?.logicalCores,
+    resolution: String(config.launch.resolution ?? ''),
+    rayReconstruction: settingValue('ray_reconstruction'),
+    dlssInt8: String(config.launch.dlssInt8 ?? 'off'),
+    asyncCompute: config.launch.asyncCompute,
+    ...(nvidia
+      ? {
+          useMfgUnlocker: config.launch.useMfgUnlocker,
+          mfgRequired: stack.mfgRequired,
+        }
+      : {}),
+  })
+}
+
+function recommendedStackAlreadyApplied(): boolean {
+  return !presetDrift() && graphicsStackMatches({
+    kind: gpuKind(),
+    upscaler: settingValue('upscaler'),
+    upscalerMode: settingValue('upscaler_mode'),
+    frameGeneration: settingValue('frame_generation'),
+    frameGenerator: settingValue('frame_generator'),
+    reflex: settingValue('reflex'),
+  })
+}
+
+function renderPresetDriftBannerOnPlay(): string {
+  if (!presetDrift()) return ''
+  return `
+    <div class="mfg-inline-bar is-missing">
+      <div class="mfg-inline-info">
+        <span class="dot warn"></span>
+        <span>
+          <strong>${tx('Graphics not tuned for this PC')}</strong>
+          <span class="mfg-inline-sub">${tx('Apply the recommended Series profile, fix mid-VRAM Native/FG 3×–4×/MFG/RR/INT8/async/4K, and set Prepare Shaders Full.')}</span>
+        </span>
+      </div>
+      <div class="mfg-inline-actions">
+        <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx('Apply recommended')}</button>
+      </div>
+    </div>`
+}
+
 function renderQuickGraphicsInner(): string {
   const up = settingValue('upscaler')
   const fg = settingValue('frame_generation')
@@ -1288,10 +3576,21 @@ function renderQuickGraphicsInner(): string {
       </div>`
 
   return `
+    ${renderPresetDriftBannerOnPlay()}
     <div class="quick-grid">
       ${row(
         t('Console profile'),
-        t('Series S uses less video memory. Series X shows more detail.'),
+        recommendedPreset()?.console === 'series-x'
+          ? isLaptopGpu()
+            ? t('Laptop GPUs share TGP with the display — prefer Series S or Quality upscaling if thermals or battery suffer.')
+            : isNvidiaGpu() && isMidVramDesktop(vramGiB())
+              ? t('~12 GB Series X (e.g. RTX 3080): DLSS Quality + FG 2× + Reflex · MFG/RR/INT8/async Off; prefer 1440p.')
+              : isNvidiaGpu()
+                ? t('~10 GB+ VRAM: Series X with DLSS Quality is the usual sweet spot.')
+                : isIntelGpu()
+                  ? t('~10 GB+ VRAM: Series X with XeSS Quality is the usual sweet spot.')
+                  : t('~10 GB+ VRAM: Series X with FSR Quality is the usual sweet spot.')
+          : t('Series S uses less video memory. Series X shows more detail.'),
         renderSegmentedHtml('option', 'console', config.launch.console, [
           { value: 'series-s', label: 'Series S' },
           { value: 'series-x', label: 'Series X' },
@@ -1322,7 +3621,44 @@ function renderQuickGraphicsInner(): string {
         renderSegmentedHtml('setting', 'frame_rate', settingValue('frame_rate'), segmentedTitleControls.frame_rate),
       )}
     </div>
+    ${renderRecommendedRuntimesBannerOnPlay()}
+    ${renderAgilityBannerOnPlay()}
+    ${renderSdlBannerOnPlay()}
     ${renderXessBannerOnPlay()}
+    ${renderFeatureRuntimeBannersOnPlay()}
+    ${renderForeignShadersBannerOnPlay()}
+    ${renderGamefilesBannerOnPlay()}
+    ${renderCpuBannerOnPlay()}
+    ${renderPagefileBannerOnPlay()}
+    ${renderMemoryBannerOnPlay()}
+    ${renderMmcssBannerOnPlay()}
+    ${renderHagsBannerOnPlay()}
+    ${renderNvidiaDriverBannerOnPlay()}
+    ${renderNvprofileBannerOnPlay()}
+    ${renderVramUnknownBannerOnPlay()}
+    ${renderLaptopGpuBannerOnPlay()}
+    ${renderGpuPreferenceBannerOnPlay()}
+    ${renderAmdGpuBannerOnPlay()}
+    ${renderOverlayRemapperBannerOnPlay()}
+    ${renderPrepareBannerOnPlay()}
+    ${renderSubrenderBannerOnPlay()}
+    ${renderMidVram4kBannerOnPlay()}
+    ${renderGpuCrashDiagnosticsBannerOnPlay()}
+    ${renderAsyncComputeBannerOnPlay()}
+    ${renderLowVramTextureBannerOnPlay()}
+    ${renderInt8FgBannerOnPlay()}
+    ${renderRayReconstructionBannerOnPlay()}
+    ${renderUltrawideBannerOnPlay()}
+    ${renderSeriesSNativeBannerOnPlay()}
+    ${renderNativeBannerOnPlay()}
+    ${renderFg34BannerOnPlay()}
+    ${renderFamilyDriftBannerOnPlay()}
+    ${renderReflexBannerOnPlay()}
+    ${renderVsyncFgBannerOnPlay()}
+    ${renderAllowTearingBannerOnPlay()}
+    ${renderHdrBannerOnPlay()}
+    ${renderNativeModsBannerOnPlay()}
+    ${renderDualSenseBannerOnPlay()}
     ${renderMfgBannerOnPlay()}`
 }
 
@@ -1334,7 +3670,11 @@ function updateQuickGraphics(): void {
 
 function renderFactsBarInner(): string {
   const gpuShort = compactGpuName(hardware?.gpu)
-  const vram = hardware?.vramBytes != null ? formatBytes(hardware.vramBytes) : ''
+  const vram = vramUnknown()
+    ? t('VRAM unknown')
+    : hardware?.vramBytes != null && hardware.vramBytes > 0
+      ? formatBytes(hardware.vramBytes)
+      : ''
   const gpuLine = vram ? `${gpuShort} · ${vram}` : gpuShort
   const gameName = config.paths.gameDir ? baseName(config.paths.gameDir) : t('Not set')
   const { verified: verifiedCount, recommended, pending } = selectedRuntimes()
@@ -1348,7 +3688,7 @@ function renderFactsBarInner(): string {
 
   return `
     <span class="fact-item" title="${esc(hardware?.gpu ?? '')}">
-      <span class="dot ok"></span>
+      <span class="dot ${gpuFactDot()}"></span>
       <span>${esc(gpuLine)}</span>
     </span>
     <button type="button" class="fact-item clickable" id="fact-game" data-jump-settings="game" data-focus-path="gameDir" title="${esc(config.paths.gameDir)}">
@@ -1358,7 +3698,15 @@ function renderFactsBarInner(): string {
     <button type="button" class="fact-item clickable" id="fact-runtimes" data-tab="Runtimes">
       <span class="dot ${!runtimesChecked ? 'hollow' : rtOk ? 'ok' : 'warn'}"></span>
       <span>${esc(rtLabel)}</span>
+    </button>${
+      ready && presetDrift()
+        ? `
+    <button type="button" class="fact-item clickable" id="fact-tune" data-action="apply-best-preset" title="${tx('Apply the recommended settings for this PC')}" aria-label="${tx('Apply the recommended settings for this PC')}">
+      <span class="dot warn"></span>
+      <span>${tx('Tune graphics')}</span>
     </button>`
+        : ''
+    }`
 }
 
 function updateFactsBar(): void {
@@ -1410,6 +3758,7 @@ function renderPlay(): string {
           <div class="progress-track indeterminate" id="shader-track" role="progressbar" aria-label="${tx('Shader preparation progress')}">
             <div class="progress-fill" id="shader-fill"></div>
           </div>
+          <p class="shader-drawer-tip" id="shader-tip" hidden></p>
           <dl class="shader-counters">
             <div class="shader-counter"><dt id="shader-counter-label">${tx('Processed')}</dt><dd id="shader-c-translated">—</dd></div>
             <div class="shader-counter"><dt>${tx('Cached')}</dt><dd id="shader-c-cached">—</dd></div>
@@ -1446,6 +3795,32 @@ function renderTitleSettingRow(def: Definition): string {
     : def.key === 'upscaler_mode' && isSeriesS() && !nativeAvailable()
       ? 'Series S DLAA requires DLSS and a resolution up to 2560×1440.'
       : friendlyDescriptions[def.key] ?? def.description
+
+  let extraAction = ''
+  if (def.key === 'upscaler_mode' && seriesSNativeIsRisky()) {
+    extraAction = `<button type="button" class="btn sm" data-action="set-upscaler-quality"><span>${tx('Set Upscaler to Quality')}</span></button>`
+  }
+  if (def.key === 'upscaler_mode' && seriesXNativeIsRisky()) {
+    extraAction = `<button type="button" class="btn sm" data-action="apply-best-preset"><span>${tx(nativeQualityCta())}</span></button>`
+  }
+  if (def.key === 'frame_generation' && seriesXHighFgIsRisky()) {
+    extraAction = `<button type="button" class="btn sm" data-action="apply-best-preset"><span>${tx('Switch to FG 2×')}</span></button>`
+  }
+  if (def.key === 'upscaler' && familyDriftIsActive()) {
+    extraAction = `<button type="button" class="btn sm" data-action="apply-best-preset"><span>${tx(familyDriftCta())}</span></button>`
+  }
+  if (def.key === 'reflex' && nvidiaFgWithoutReflex()) {
+    extraAction = `<button type="button" class="btn sm" data-action="enable-reflex"><span>${tx('Turn on NVIDIA Reflex')}</span></button>`
+  }
+  if (def.key === 'texture_detail' && lowVramTextureIsHigh()) {
+    extraAction = `<button type="button" class="btn sm" data-action="set-texture-2-levels-down"><span>${tx('Set Texture Detail −2')}</span></button>`
+  }
+  if (def.key === 'ray_reconstruction' && midVramRrIsRisky()) {
+    extraAction = `<button type="button" class="btn sm" data-action="disable-ray-reconstruction"><span>${tx('Turn off Ray Reconstruction')}</span></button>`
+  }
+  if (isRes && midVramSeriesX4kIsRisky()) {
+    extraAction = `<button type="button" class="btn sm" data-action="set-resolution-1440"><span>${tx('Set Resolution to 1440p')}</span></button>`
+  }
 
   let controlHtml = ''
   let cellClass = 'setting-control-cell'
@@ -1505,7 +3880,7 @@ function renderTitleSettingRow(def: Definition): string {
         <button type="button" class="btn sm icon-only ghost revert-btn"
           data-revert-kind="${isRes ? 'option' : 'setting'}" data-revert-key="${esc(def.key)}"
           title="${tx('Reset {0}', t(def.label))}" aria-label="${tx('Reset {0}', t(def.label))}"${dim.disabled ? ' disabled' : ''}>${icons.revert}</button>
-        ${controlHtml}
+        ${controlHtml}${extraAction}
       </div>
     </div>`
 }
@@ -1525,16 +3900,48 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
   let desc = dim.disabled && dim.offHint ? dim.offHint : field.description
   let extraAction = ''
 
+  if (field.key === 'prepareMode' && val !== 'full') {
+    extraAction = `<button type="button" class="btn sm" data-action="prepare-full"><span>${tx('Set Prepare Full')}</span></button>`
+  }
+  if (field.key === 'lazyPipelines' && val === true) {
+    extraAction = `<button type="button" class="btn sm" data-action="prepare-full"><span>${tx('Set Prepare Full')}</span></button>`
+  }
+  if (field.key === 'gpuCrashDiagnostics' && val !== true) {
+    extraAction = `<button type="button" class="btn sm" data-action="enable-gpu-crash-diagnostics"><span>${tx('Turn on GPU crash details')}</span></button>`
+  }
+  if (field.key === 'vsync' && fgWithVsyncIsRisky()) {
+    extraAction = `<button type="button" class="btn sm" data-action="disable-vsync"><span>${tx('Turn off VSync')}</span></button>`
+  }
+  if (field.key === 'allowTearing' && fgWithoutAllowTearing()) {
+    extraAction = `<button type="button" class="btn sm" data-action="enable-allow-tearing"><span>${tx('Turn on Allow tearing')}</span></button>`
+  }
+  if (field.key === 'subrenderWorkers' && highCoreSubrenderIsLow()) {
+    extraAction = `<button type="button" class="btn sm" data-action="set-subrender-8"><span>${tx('Set Rendering threads to 8')}</span></button>`
+  }
+  if (field.key === 'dlssInt8' && midVramInt8FgIsRisky()) {
+    extraAction = `<button type="button" class="btn sm" data-action="disable-dlss-int8"><span>${tx('Turn off DLSS INT8')}</span></button>`
+  }
+  if (field.key === 'asyncCompute' && midVramAsyncIsRisky()) {
+    extraAction = `<button type="button" class="btn sm" data-action="disable-async-compute"><span>${tx('Turn off Async Compute')}</span></button>`
+  }
+  if (field.key === 'dsTriggers' && val === true && !dim.disabled) {
+    desc = `${t(field.description)} ${t('In-game Vibration & Haptics Strength at 0 also mutes adaptive triggers. Keep it above 0.')}`
+  }
+
   if (field.key === 'dsInput' && val === 'native') {
     desc = t('Other controllers pause while a PlayStation controller is connected.')
+    extraAction = `<button type="button" class="btn sm" data-action="ds-input-auto"><span>${tx('Switch to Auto')}</span></button>`
   }
   if (field.key === 'dsInput' && val === 'sdl') {
     desc = t('SDL requires SDL3.dll. Trigger and light bar settings are saved for Auto or Native. USB haptics remain available.')
+    desc += ' ' + t('Keyboard and mouse: SDL PlayStation input can register each press twice (including in the gym). Use Auto or Native if you play with KBM.')
+    extraAction = `<button type="button" class="btn sm" data-action="ds-input-auto"><span>${tx('Switch to Auto')}</span></button>`
     // Runtime checks cover the executable folder only. A custom LARP_SDL_PATH
     // can still work, and a missing license alone does not prevent SDL loading.
     const sdl = runtimesChecked && packages.find(pkg => pkg.id === 'sdl')
     if (sdl && (sdl.missing.includes('SDL3.dll') || sdl.mismatched.includes('SDL3.dll'))) {
       desc += ' ' + t('Check SDL3.dll in Runtimes or in your custom SDL folder.')
+      extraAction += `<button type="button" class="btn sm" data-runtime="sdl" data-unavailable="${!config.paths?.larpExe}"><span>${tx('Install SDL3')}</span></button>`
     }
   }
 
@@ -1545,6 +3952,9 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
         desc = t('Requires Streamline and the frame generation unlocker.')
         extraAction = `<button type="button" class="btn sm primary" data-action="install-dlss-fg">${icons.download}<span>${tx('Install')}</span></button>`
       }
+    }
+    if (midVramMfgIsRisky()) {
+      extraAction = `<button type="button" class="btn sm" data-action="disable-mfg-unlocker"><span>${tx('Turn off built-in MFG-Unlocker')}</span></button>`
     }
   }
 
@@ -1592,7 +4002,7 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
           ${field.choices.map(([v, l]) => `<option value="${esc(v)}"${String(val) === v ? ' selected' : ''}>${esc(launchChoiceLabel(l))}</option>`).join('')}
         </select>
         <span class="select-chevron">${icons.chevron}</span>
-      </div>`
+      </div>${extraAction}`
   } else if (field.control === 'toggle') {
     controlHtml = extraAction + renderSwitch('option', field.key, field.label, Boolean(val), dim.disabled)
   } else {
@@ -1679,27 +4089,216 @@ function renderFieldByKey(key: string): string {
   return ''
 }
 
+function vramGiB(): number {
+  return (hardware?.vramBytes ?? 0) / 2 ** 30
+}
+
+function seriesSNativeIsRisky(): boolean {
+  if (!isSeriesS()) return false
+  const up = String(settingValue('upscaler') ?? '').trim().toLowerCase()
+  if (up === 'off') return false
+  const mode = String(settingValue('upscaler_mode') ?? '').trim().toLowerCase()
+  return mode === 'native'
+}
+
+function seriesXNativeIsRisky(): boolean {
+  return seriesXNativeRisky({
+    console: config.launch.console,
+    vramGiB: vramGiB(),
+    upscaler: settingValue('upscaler'),
+    upscalerMode: settingValue('upscaler_mode'),
+  })
+}
+
+function seriesXHighFgIsRisky(): boolean {
+  return seriesXHighFgRisky({
+    console: config.launch.console,
+    vramGiB: vramGiB(),
+    frameGeneration: settingValue('frame_generation'),
+  })
+}
+
+function midVramRrIsRisky(): boolean {
+  return midVramRayReconstructionRisky({
+    kind: gpuKind(),
+    vramGiB: vramGiB(),
+    rayReconstruction: settingValue('ray_reconstruction'),
+  })
+}
+
+function midVramInt8FgIsRisky(): boolean {
+  return midVramInt8FrameGenRisky({
+    kind: gpuKind(),
+    vramGiB: vramGiB(),
+    frameGeneration: settingValue('frame_generation'),
+    dlssInt8: String(config.launch.dlssInt8 ?? ''),
+  })
+}
+
+function ultrawideResolutionIsRisky(): boolean {
+  return ultrawideResolutionConflict({
+    ultrawide: !!config.launch.ultrawide,
+    resolution: String(config.launch.resolution ?? ''),
+  })
+}
+
+function ultrawideFgIsRisky(): boolean {
+  return ultrawideFrameGenerationRisky({
+    ultrawide: !!config.launch.ultrawide,
+    frameGeneration: settingValue('frame_generation'),
+  })
+}
+
+function renderUltrawideRiskCallouts(): string {
+  let html = ''
+  if (ultrawideResolutionIsRisky()) {
+    html += `
+    <div class="callout" role="note">
+      <div class="callout-body">
+        <span class="callout-icon">${icons.info}</span>
+        <p class="callout-text">${tx('Ultrawide with a fixed Resolution undersizes the back-buffer and can assert (0x80000003). Set Resolution to Default.')}</p>
+      </div>
+      <div class="callout-actions">
+        <button type="button" class="btn sm primary" data-action="ultrawide-resolution-default">${tx('Set Resolution to Default')}</button>
+      </div>
+    </div>`
+  }
+  if (ultrawideFgIsRisky()) {
+    html += `
+    <div class="callout" role="note">
+      <div class="callout-body">
+        <span class="callout-icon">${icons.info}</span>
+        <p class="callout-text">${tx('Ultrawide + Frame Generation often presents no generated frames and burns VRAM on ~12 GB cards. Prefer Frame Generation Off.')}</p>
+      </div>
+      <div class="callout-actions">
+        <button type="button" class="btn sm primary" data-action="disable-frame-generation">${tx('Turn off Frame Generation')}</button>
+      </div>
+    </div>`
+  }
+  return html
+}
+
+function renderMidVramRiskCallouts(): string {
+  let html = ''
+  if (seriesXNativeIsRisky()) {
+    html += `
+    <div class="callout" role="note">
+      <div class="callout-body">
+        <span class="callout-icon">${icons.info}</span>
+        <p class="callout-text">${tx(nativeQualityCopy())}</p>
+      </div>
+      <div class="callout-actions">
+        <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx(nativeQualityCta())}</button>
+      </div>
+    </div>`
+  }
+  if (seriesXHighFgIsRisky()) {
+    html += `
+    <div class="callout" role="note">
+      <div class="callout-body">
+        <span class="callout-icon">${icons.info}</span>
+        <p class="callout-text">${tx('Frame Generation 3×/4× is heavy on ~12 GB Series X. Prefer 2×.')}</p>
+      </div>
+      <div class="callout-actions">
+        <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx('Switch to FG 2×')}</button>
+      </div>
+    </div>`
+  }
+  if (midVramRrIsRisky()) {
+    html += `
+    <div class="callout" role="note">
+      <div class="callout-body">
+        <span class="callout-icon">${icons.info}</span>
+        <p class="callout-text">${tx('Ray Reconstruction on ~10–12 GB NVIDIA (e.g. RTX 3080) often causes 0x887A0006 device removals. Prefer Off.')}</p>
+      </div>
+      <div class="callout-actions">
+        <button type="button" class="btn sm primary" data-action="disable-ray-reconstruction">${tx('Turn off Ray Reconstruction')}</button>
+      </div>
+    </div>`
+  }
+  if (midVramInt8FgIsRisky()) {
+    html += `
+    <div class="callout" role="note">
+      <div class="callout-body">
+        <span class="callout-icon">${icons.info}</span>
+        <p class="callout-text">${tx('DLSS INT8 with Frame Generation on ~10–12 GB NVIDIA (e.g. RTX 3080) often crashes in game code. Prefer DLSS INT8 Off or Frame Generation Off.')}</p>
+      </div>
+      <div class="callout-actions">
+        <button type="button" class="btn sm primary" data-action="disable-dlss-int8">${tx('Turn off DLSS INT8')}</button>
+      </div>
+    </div>`
+  }
+  if (midVramMfgIsRisky()) {
+    html += `
+    <div class="callout" role="note">
+      <div class="callout-body">
+        <span class="callout-icon">${icons.info}</span>
+        <p class="callout-text">${tx(
+          'On ~10–12 GB cards, built-in MFG-Unlocker with DLSS Frame Generation adds VRAM pressure. Prefer MFG Off.',
+        )}</p>
+      </div>
+      <div class="callout-actions">
+        <button type="button" class="btn sm primary" data-action="disable-mfg-unlocker">${tx('Turn off built-in MFG-Unlocker')}</button>
+      </div>
+    </div>`
+  }
+  if (midVramAsyncIsRisky()) {
+    html += `
+    <div class="callout" role="note">
+      <div class="callout-body">
+        <span class="callout-icon">${icons.info}</span>
+        <p class="callout-text">${tx(
+          'On ~10–12 GB cards, turn off Async Compute if you hit GPU driver resets (0x887A0005–7).',
+        )}</p>
+      </div>
+      <div class="callout-actions">
+        <button type="button" class="btn sm primary" data-action="disable-async-compute">${tx('Turn off Async Compute')}</button>
+      </div>
+    </div>`
+  }
+  return html
+}
+
 function renderUpscalingCallout(): string {
+  const ultrawideRisk = renderUltrawideRiskCallouts()
+  const nativeRisk = `${ultrawideRisk}${renderMidVramRiskCallouts()}`
+
   const nvidia = isNvidiaGpu()
   const stack = dlssFgStackState()
+  const alreadyApplied = recommendedStackAlreadyApplied()
 
   if (!nvidia) {
-    return `
+    if (alreadyApplied) return nativeRisk
+    const intel = isIntelGpu()
+    return `${nativeRisk}
       <div class="callout" role="note">
         <div class="callout-body">
           <span class="callout-icon">${icons.info}</span>
           <p class="callout-text">
-            ${vendor(hardware) === 'amd' ? tx('Use FSR on Radeon. DLSS requires an NVIDIA RTX card.') : tx('Try FSR Quality with 2× frame generation on AMD or Intel.')}
+            ${intel
+              ? tx('Use XeSS Quality with 2× frame generation on Intel Arc.')
+              : vendor(hardware) === 'amd'
+                ? tx('Use FSR on Radeon. DLSS requires an NVIDIA RTX card.')
+                : tx('Try FSR Quality with 2× frame generation on AMD or Intel.')}
           </p>
         </div>
         <div class="callout-actions">
-          <button type="button" class="btn sm primary" data-action="apply-best-preset">${tx('Apply FSR 2× Setup')}</button>
+          <button type="button" class="btn sm primary" data-action="apply-best-preset">${intel
+            ? tx('Apply XeSS 2× Setup')
+            : tx('Apply FSR 2× Setup')}</button>
         </div>
       </div>`
   }
 
   const needsInstall = stack.checked && (!stack.streamlineReady || !stack.mfgReady)
-  return `
+  const installLabel = stack.mfgRequired
+    ? tx('Install DLSS FG + MFG')
+    : tx('Install {0}', 'Streamline')
+  const showApply = !alreadyApplied
+  if (!needsInstall && !showApply) {
+    return nativeRisk
+  }
+  return `${nativeRisk}
     <div class="callout" role="note">
       <div class="callout-body">
         <span class="callout-icon">${icons.spark}</span>
@@ -1710,16 +4309,20 @@ function renderUpscalingCallout(): string {
       <div class="callout-actions">
         ${
           needsInstall
-            ? `<button type="button" class="btn sm primary" data-action="install-dlss-fg">${icons.download}<span>${tx('Install DLSS FG + MFG')}</span></button>`
+            ? `<button type="button" class="btn sm primary" data-action="install-dlss-fg">${icons.download}<span>${installLabel}</span></button>`
             : ''
         }
-        <button type="button" class="btn sm ${needsInstall ? '' : 'primary'}" data-action="apply-best-preset">${tx('Apply RTX preset')}</button>
+        ${
+          showApply
+            ? `<button type="button" class="btn sm ${needsInstall ? '' : 'primary'}" data-action="apply-best-preset">${tx('Apply RTX preset')}</button>`
+            : ''
+        }
       </div>
     </div>`
 }
 
-function renderDlssRuntimeCallouts(): string {
-  if (!runtimesChecked) return ''
+function missingEnabledFeatureRuntimes(): { id: string; label: string }[] {
+  if (!runtimesChecked) return []
   const dlssAvailable = !getFieldDimState('dlssInt8').disabled
   const fg = settingValue('frame_generation')
   const fgActive = fg !== 'default' && fg !== 'off'
@@ -1729,10 +4332,13 @@ function renderDlssRuntimeCallouts(): string {
     { enabled: dlssAvailable && settingValue('ray_reconstruction') === 'on', id: 'dlss-rr', label: t('DLSS Ray Reconstruction') },
     { enabled: dlssAvailable && config.launch.dlssInt8 !== 'off', id: 'dlss-int8', label: t('DLSS INT8 Accelerator') },
   ]
+  return features.filter(({ enabled, id }) => enabled && packages.some(pkg => pkg.id === id && pkg.status === 'Missing'))
+}
+
+function renderDlssRuntimeCallouts(): string {
   const unavailable = !config.paths.larpExe
   const disabled = unavailable || runtimeBusy || isBusyProcess() || updateInstalling
-  return features
-    .filter(({ enabled, id }) => enabled && packages.some(pkg => pkg.id === id && pkg.status === 'Missing'))
+  return missingEnabledFeatureRuntimes()
     .map(({ id, label }) => `
       <div class="callout" role="note">
         <div class="callout-body">
@@ -2312,6 +4918,7 @@ function drawSettingsTabContent(): void {
 
   if (settingsTab === 'graphics') {
     replaceContent(host, `
+      ${renderUltrawideRiskCallouts()}
       <div class="flat-rows">${graphicsTabFields.map(renderFieldByKey).join('')}</div>
       <div class="adv-section">
         <h3 class="adv-section-title">${esc(t('Post-Processing & Screen Effects'))}</h3>
@@ -2531,10 +5138,12 @@ function syncSliderInPlace(key: string): void {
 function refreshSettingsViewPreservingFocus(): void {
   if (tab === 'Play') {
     updateQuickGraphics()
+    updateFactsBar()
     return
   }
   if (tab !== 'Settings') return
   drawSettingsTabContent()
+  updateFactsBar()
 }
 
 /* ============================================================================
@@ -2551,6 +5160,7 @@ function renderRuntimeBadgeHtml(status: string): string {
   if (status === 'Verified') return `${icons.shieldCheck}<span>${tx('SHA-256 Verified')}</span>`
   if (status === 'Downloading') return `<span class="dot live"></span><span>${tx('Downloading')}</span>`
   if (status === 'Installed') return `<span class="dot warn"></span><span>${tx('Hash Mismatch')}</span>`
+  if (status === 'NotNeeded') return `<span class="dot ok"></span><span>${tx('Not needed on this GPU')}</span>`
   return `<span class="dot hollow"></span><span>${tx('Missing')}</span>`
 }
 
@@ -2563,20 +5173,25 @@ function renderRuntimes(): string {
     ? [...recommended, ...optional]
         .map((pkg, index) => {
           const isDownloading = runtimeBusy && runtimeProgress?.id === pkg.id
-          const status = isDownloading ? 'Downloading' : pkg.status
+          const notNeeded = pkg.id === 'mfg' && !needsMfgUnlocker(hardware)
+          const status = isDownloading ? 'Downloading' : notNeeded ? 'NotNeeded' : pkg.status
           const installLabel = pkg.status === 'Installed' ? t('Repair') : t('Install')
-          const highlight = runtimeHighlights[pkg.id]
+          const highlight = notNeeded ? 'Not needed on this GPU' : runtimeHighlights[pkg.id]
           const folderDisp = pkg.folder ? `${pkg.folder}\\` : '.\\'
           const dotCls =
-            status === 'Verified'
+            status === 'Verified' || status === 'NotNeeded'
               ? 'ok'
               : status === 'Downloading'
                 ? 'live'
                 : status === 'Installed'
                   ? 'warn'
                   : 'hollow'
-          const missingNote = pkg.missing.length ? t('Missing: {0}', pkg.missing.join(', ')) : ''
-          const mismatchNote = pkg.mismatched.length ? t('SHA-256 differs: {0}', pkg.mismatched.join(', ')) : ''
+          const missingNote = notNeeded
+            ? t('Not needed: this GPU has DLSS Multi Frame Generation (up to 4×) built in.')
+            : pkg.missing.length
+              ? t('Missing: {0}', pkg.missing.join(', '))
+              : ''
+          const mismatchNote = !notNeeded && pkg.mismatched.length ? t('SHA-256 differs: {0}', pkg.mismatched.join(', ')) : ''
 
           return `
             ${index === recommended.length ? `<h3 class="adv-section-title">${tx('Other downloads')}</h3>` : ''}
@@ -2595,7 +5210,7 @@ function renderRuntimes(): string {
               <div class="runtime-actions" role="group" aria-labelledby="package-${esc(pkg.id)}">
                 <span class="verify-badge" id="badge-${esc(pkg.id)}" data-status="${esc(status)}">${renderRuntimeBadgeHtml(status)}</span>
                 ${
-                  pkg.status !== 'Verified'
+                  pkg.status !== 'Verified' && !notNeeded
                     ? `<button type="button" class="btn sm primary" data-runtime="${esc(pkg.id)}" data-unavailable="${!config.paths.larpExe}">${icons.download}<span>${installLabel}</span></button>`
                     : ''
                 }
@@ -2690,11 +5305,12 @@ function drawRuntimeProgress(): void {
         fill.style.width = pct != null ? `${pct}%` : '34%'
       }
     } else {
+      const displayStatus = pkg.id === 'mfg' && !needsMfgUnlocker(hardware) ? 'NotNeeded' : pkg.status
       slot.hidden = true
-      badge.dataset.status = pkg.status
-      badge.innerHTML = renderRuntimeBadgeHtml(pkg.status)
+      badge.dataset.status = displayStatus
+      badge.innerHTML = renderRuntimeBadgeHtml(displayStatus)
       if (dot) {
-        dot.className = 'dot ' + (pkg.status === 'Verified' ? 'ok' : pkg.status === 'Installed' ? 'warn' : 'hollow')
+        dot.className = 'dot ' + (displayStatus === 'Verified' || displayStatus === 'NotNeeded' ? 'ok' : displayStatus === 'Installed' ? 'warn' : 'hollow')
       }
     }
   }
@@ -3242,6 +5858,17 @@ async function pickPath(key: keyof Paths | 'mfgUnlocker'): Promise<void> {
 async function launchProcess(kind: ProcessKind): Promise<void> {
   if (isBusyProcess() || runtimeBusy || modsBusy || updateInstalling) return
   if (!pathsReady(kind, pathStates)) return
+  if (kind === 'play' && !presetDriftLaunchHinted && presetDrift()) {
+    setNotice(
+      t('Graphics still differ from the recommendation for this PC. Apply recommended under Quick settings, then press Play again.'),
+      false,
+      [
+        { label: t('Apply recommended'), action: 'apply-best-preset', primary: true },
+        { label: t('Play anyway'), action: 'play-anyway' },
+      ],
+    )
+    return
+  }
   starting = true
   resetLiveMetrics(kind)
   updateChrome()
@@ -3436,6 +6063,13 @@ async function openRuntimeFolderDialog(pkgId: string): Promise<void> {
 
 function setLaunchOptionValue(key: keyof LaunchOptions, value: string | boolean | number | null): void {
   Object.assign(config.launch, { [key]: value })
+  if (
+    key === 'ultrawide' &&
+    value === true &&
+    String(config.launch.resolution ?? '').trim().toLowerCase() !== 'default'
+  ) {
+    config.launch.resolution = 'default'
+  }
   const field = launchFields.find(f => f.key === key)
   const label = key === 'resolution' ? t('Resolution') : t(field?.label ?? key)
   const choice = field?.choices?.find(([id]) => id === String(value))
@@ -3444,6 +6078,17 @@ function setLaunchOptionValue(key: keyof LaunchOptions, value: string | boolean 
     : value == null ? t('Default') : formatChoiceLabel(String(value))
   void saveConfig(`${label}: ${valStr}`).catch(() => undefined)
   refreshSettingsViewPreservingFocus()
+  if (
+    key === 'console' ||
+    key === 'subrenderWorkers' ||
+    key === 'prepareMode' ||
+    key === 'lazyPipelines' ||
+    key === 'ultrawide' ||
+    key === 'resolution'
+  ) {
+    updateQuickGraphics()
+    updateFactsBar()
+  }
 }
 
 function handleLaunchInput(target: HTMLInputElement | HTMLSelectElement, key: keyof LaunchOptions): void {
@@ -3466,34 +6111,127 @@ function handleLaunchInput(target: HTMLInputElement | HTMLSelectElement, key: ke
   setLaunchOptionValue(key, value)
 }
 
-function applyBestPreset(): void {
-  const nvidia = isNvidiaGpu()
-  if (nvidia) {
-    config.launch.useMfgUnlocker = true
-    void saveConfig(t('MFG-Unlocker: On')).catch(() => undefined)
-    pendingSettingWrites.upscaler = 'dlss'
-    pendingSettingWrites.upscaler_mode = 'quality'
-    pendingSettingWrites.frame_generation = '2x'
-    pendingSettingWrites.frame_generator = 'dlss'
-    pendingSettingWrites.reflex = 'on'
-    values.upscaler = 'dlss'
-    values.upscaler_mode = 'quality'
-    values.frame_generation = '2x'
-    values.frame_generator = 'dlss'
-    values.reflex = 'on'
-    void flushSettingWrites(t('DLSS Quality + DLSS FG 2× + Reflex'))
-  } else {
-    pendingSettingWrites.upscaler = 'fsr'
-    pendingSettingWrites.upscaler_mode = 'quality'
-    pendingSettingWrites.frame_generation = '2x'
-    pendingSettingWrites.frame_generator = 'fsr'
-    values.upscaler = 'fsr'
-    values.upscaler_mode = 'quality'
-    values.frame_generation = '2x'
-    values.frame_generator = 'fsr'
-    void flushSettingWrites(t('FSR Quality + FSR FG 2×'))
+function applyHardwareLaunchTweaks(preset: { console: string; texture: string } | null): boolean {
+  let launchChanged = false
+  if (preset && config.launch.console !== preset.console) {
+    config.launch.console = preset.console
+    launchChanged = true
   }
+  if (preset?.console === 'series-x' && isMidVramDesktop(vramGiB())) {
+    const res = String(config.launch.resolution ?? '')
+    if (res === 'default' || res === '3840x2160' || res === '3840x2400') {
+      config.launch.resolution = '2560x1440'
+      launchChanged = true
+    }
+  }
+  if (hardware && hardware.logicalCores >= 16 && config.launch.subrenderWorkers < 8) {
+    config.launch.subrenderWorkers = 8
+    launchChanged = true
+  }
+  if (config.launch.prepareMode !== 'full') {
+    config.launch.prepareMode = 'full'
+    launchChanged = true
+  }
+  if (config.launch.lazyPipelines) {
+    config.launch.lazyPipelines = false
+    launchChanged = true
+  }
+  const nvidia = isNvidiaGpu()
+  const midVram = isMidVramDesktop(vramGiB())
+  if (nvidia) {
+    // Mid-VRAM: never enable MFG-Unlocker (VRAM pressure with DLSS FG). RTX 50: never enable.
+    if (midVram || !needsMfgUnlocker(hardware)) {
+      if (config.launch.useMfgUnlocker) {
+        config.launch.useMfgUnlocker = false
+        launchChanged = true
+      }
+    } else if (!config.launch.useMfgUnlocker) {
+      config.launch.useMfgUnlocker = true
+      launchChanged = true
+    }
+    if (midVram && config.launch.dlssInt8 !== 'off') {
+      config.launch.dlssInt8 = 'off'
+      launchChanged = true
+    }
+  }
+  if (midVram && config.launch.asyncCompute) {
+    config.launch.asyncCompute = false
+    launchChanged = true
+  }
+  return launchChanged
+}
+
+function queueRecommendedGraphics(kind = gpuKind()): void {
+  const stack = recommendedGraphicsStack(kind)
+  pendingSettingWrites.upscaler = stack.upscaler
+  pendingSettingWrites.upscaler_mode = stack.upscalerMode
+  pendingSettingWrites.frame_generation = stack.frameGeneration
+  pendingSettingWrites.frame_generator = stack.frameGenerator
+  values.upscaler = stack.upscaler
+  values.upscaler_mode = stack.upscalerMode
+  values.frame_generation = stack.frameGeneration
+  values.frame_generator = stack.frameGenerator
+  if (stack.reflex != null) {
+    pendingSettingWrites.reflex = stack.reflex
+    values.reflex = stack.reflex
+  }
+  if (kind === 'nvidia' && isMidVramDesktop(vramGiB())) {
+    pendingSettingWrites.ray_reconstruction = 'off'
+    values.ray_reconstruction = 'off'
+    config.launch.dlssInt8 = 'off'
+  }
+}
+
+function applyRecommendedNotice(): string {
+  const kind = gpuKind()
+  const preset = recommendedPreset()
+  if (kind === 'nvidia') {
+    if (preset?.console === 'series-x') {
+      return isMidVramDesktop(vramGiB())
+        ? t('Series X · DLSS Quality + FG 2× + Reflex · 1440p · MFG/RR/INT8/async Off')
+        : t('Series X · DLSS Quality + FG 2× + Reflex')
+    }
+    return t('DLSS Quality + DLSS FG 2× + Reflex')
+  }
+  if (kind === 'intel') {
+    return preset?.console === 'series-x'
+      ? t('Series X · XeSS Quality + FG 2×')
+      : t('XeSS Quality + XeSS FG 2×')
+  }
+  return t('FSR Quality + FSR FG 2×')
+}
+
+async function applyPrepareFull(): Promise<void> {
+  if (isBusyProcess() || runtimeBusy || modsBusy || updateInstalling || setupBusy) return
+  config.launch.prepareMode = 'full'
+  config.launch.lazyPipelines = false
+  await saveConfig(t('Prepare Shaders: Full · Lazy Off')).catch(() => undefined)
   refreshSettingsViewPreservingFocus()
+  updateQuickGraphics()
+  updateFactsBar()
+}
+
+async function applyBestPreset(): Promise<void> {
+  if (isBusyProcess() || runtimeBusy || modsBusy || updateInstalling || setupBusy) return
+  const preset = recommendedPreset()
+  const launchChanged = applyHardwareLaunchTweaks(preset)
+  if (
+    preset &&
+    preset.texture !== 'default' &&
+    settingValue('texture_detail') !== preset.texture
+  ) {
+    values.texture_detail = preset.texture
+    pendingSettingWrites.texture_detail = preset.texture
+  }
+  if (launchChanged) {
+    await saveConfig().catch(() => undefined)
+  }
+  queueRecommendedGraphics()
+  await flushSettingWrites(applyRecommendedNotice())
+  refreshSettingsViewPreservingFocus()
+  updateQuickGraphics()
+  updateFactsBar()
+  if (!presetDrift()) setNotice()
 }
 
 async function resetActiveSettingsTab(): Promise<void> {
@@ -3542,7 +6280,7 @@ async function resetActiveSettingsTab(): Promise<void> {
   }
 
   drawSettingsTabContent()
-  if (launchChanged) await saveConfig(t('{0} reset', t(tabLabel)))
+  if (launchChanged) await saveConfig()
   await flushSettingWrites(t('{0} reset', t(tabLabel)))
 }
 
@@ -3559,13 +6297,8 @@ let savesExtra: string | null = null
 let saveSourcesRequest = 0
 let saveSourcesNotice: typeof notice
 
-/** Mirrors `pcsetup::recommended_preset` (Rust): console and texture detail by VRAM. */
 function recommendedPreset(): { console: string; texture: string } | null {
-  const gb = (hardware?.vramBytes ?? 0) / 2 ** 30
-  if (gb <= 0) return null
-  if (gb < 7) return { console: 'series-s', texture: '2 levels down' }
-  if (gb < 11) return { console: 'series-s', texture: 'default' }
-  return null
+  return recommendedPresetFromVram(vramGiB())
 }
 
 async function refreshSetup(): Promise<void> {
@@ -3606,6 +6339,12 @@ async function refreshPcChecks(): Promise<void> {
       config,
       console: config.launch.console,
       texture: settingValue('texture_detail'),
+      upscaler: settingValue('upscaler'),
+      upscalerMode: settingValue('upscaler_mode'),
+      frameGeneration: settingValue('frame_generation'),
+      frameGenerator: settingValue('frame_generator'),
+      reflex: settingValue('reflex'),
+      rayReconstruction: settingValue('ray_reconstruction'),
     })
   } catch (error) {
     setNotice(error, true)
@@ -3631,14 +6370,17 @@ async function applySetupFix(id: string): Promise<boolean> {
     if (id === 'preset') {
       const preset = recommendedPreset()
       if (preset) {
-        if (config.launch.console !== preset.console) {
-          config.launch.console = preset.console
-          await saveConfig(t('Console: Series S'))
-        }
         if (preset.texture !== 'default' && settingValue('texture_detail') !== preset.texture) {
-          saveTitleSetting('texture_detail', preset.texture, t('Texture Detail'))
-          await flushSettingWrites(t('Recommended settings'))
+          values.texture_detail = preset.texture
+          pendingSettingWrites.texture_detail = preset.texture
         }
+        if (applyHardwareLaunchTweaks(preset)) {
+          await saveConfig()
+        }
+        queueRecommendedGraphics()
+        await flushSettingWrites(applyRecommendedNotice())
+        updateQuickGraphics()
+        updateFactsBar()
       }
       setupResults[id] = t('Recommended settings applied.')
     } else if (id === 'gpu') {
@@ -3659,7 +6401,7 @@ async function applySetupFix(id: string): Promise<boolean> {
 
 // Opening links and removing files require an explicit click on their own row.
 function isBulkSetupFix(check: SetupCheck): boolean {
-  return Boolean(check.fix) && !['gpu', 'driver', 'shaders'].includes(check.id)
+  return Boolean(check.fix) && !['gpu', 'driver', 'shaders', 'pagefile-space'].includes(check.id)
 }
 
 async function applyAllSetupFixes(): Promise<void> {
@@ -3846,6 +6588,10 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       capturingBind = null
       selectTab('Setup', true)
       break
+    case 'notice-open-mods':
+      capturingBind = null
+      selectTab('Mods', true)
+      break
     case 'notice-open-runtimes':
       capturingBind = null
       selectTab('Runtimes', true)
@@ -3864,6 +6610,13 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       if (tab === 'Settings') drawSettingsTabContent()
       else selectTab('Settings')
       el('category-graphics')?.focus()
+      break
+    case 'notice-open-game':
+      capturingBind = null
+      settingsTab = 'game'
+      if (tab === 'Settings') drawSettingsTabContent()
+      else selectTab('Settings')
+      focusPath('gameDir')
       break
     case 'hero-play':
     case 'topbar-launch':
@@ -3919,15 +6672,142 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       drawSettingsTabContent()
       break
     }
+    case 'prepare-full':
+      await applyPrepareFull()
+      break
+    case 'set-subrender-8':
+      await setLaunchOptionValue('subrenderWorkers', 8)
+      break
+    case 'set-resolution-1440':
+      config.launch.resolution = '2560x1440'
+      await saveConfig(t('Resolution: 2560×1440')).catch(() => undefined)
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'enable-gpu-crash-diagnostics':
+      await setLaunchOptionValue('gpuCrashDiagnostics', true)
+      setNotice(t('Enabled GPU crash details. Reproduce the hang once, then share launcher.log (Console → Open Logs Folder).'))
+      break
     case 'apply-best-preset':
-      applyBestPreset()
+      await applyBestPreset()
+      break
+    case 'disable-ray-reconstruction':
+      pendingSettingWrites.ray_reconstruction = 'off'
+      values.ray_reconstruction = 'off'
+      await flushSettingWrites(t('Ray Reconstruction Off'))
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'set-upscaler-quality':
+      pendingSettingWrites.upscaler_mode = 'quality'
+      values.upscaler_mode = 'quality'
+      await flushSettingWrites(t('Upscaler Quality'))
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'prepare-again':
+      await launchProcess('shaders')
+      break
+    case 'set-upscaler-balanced':
+      pendingSettingWrites.upscaler_mode = 'balanced'
+      values.upscaler_mode = 'balanced'
+      await flushSettingWrites(t('Upscaler Balanced'))
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'set-texture-2-levels-down':
+      pendingSettingWrites.texture_detail = '2 levels down'
+      values.texture_detail = '2 levels down'
+      await flushSettingWrites(t('Texture Detail −2'))
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'enable-reflex':
+      pendingSettingWrites.reflex = 'on'
+      values.reflex = 'on'
+      await flushSettingWrites(t('NVIDIA Reflex On'))
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'disable-vsync':
+      config.launch.vsync = false
+      if (!config.launch.allowTearing) config.launch.allowTearing = true
+      await saveConfig(t('VSync Off')).catch(() => undefined)
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'disable-async-compute':
+      await setLaunchOptionValue('asyncCompute', false)
+      updateQuickGraphics()
+      break
+    case 'disable-larp-rt':
+      config.launch.rt = 'off'
+      await saveConfig('LARP_RT=off')
+      setNotice('Hardware ray tracing disabled (LARP_RT=off) until you restart the launcher. Try Play again.')
+      break
+    case 'enable-allow-tearing':
+      config.launch.allowTearing = true
+      await saveConfig(t('Allow tearing On')).catch(() => undefined)
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'ultrawide-resolution-default':
+      config.launch.resolution = 'default'
+      await saveConfig(t('Resolution: Default')).catch(() => undefined)
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'disable-native-mods':
+      config.launch.disableNativeMods = true
+      await saveConfig(`${t('Native mods')}: ${t('Off')}`)
+      if (tab === 'Mods') renderPane()
+      updateQuickGraphics()
+      break
+    case 'disable-frame-generation':
+      pendingSettingWrites.frame_generation = 'off'
+      values.frame_generation = 'off'
+      await flushSettingWrites(t('Frame Generation Off'))
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'switch-series-s':
+      config.launch.console = 'series-s'
+      await saveConfig(t('Switched to Series S. Try Prepare Shaders again.')).catch(() => undefined)
+      refreshSettingsViewPreservingFocus()
+      updateQuickGraphics()
+      break
+    case 'open-amd-driver':
+      await invoke<void>('open_link', { name: 'amd-driver' })
+      setNotice(t('Opened the AMD driver download page.'))
+      break
+    case 'disable-mfg-unlocker':
+      await setLaunchOptionValue('useMfgUnlocker', false)
+      updateQuickGraphics()
+      break
+    case 'disable-dlss-int8':
+      await setLaunchOptionValue('dlssInt8', 'off')
+      updateQuickGraphics()
+      break
+    case 'ds-input-auto':
+      await setLaunchOptionValue('dsInput', 'auto')
+      updateQuickGraphics()
+      break
+    case 'open-windows-security':
+      await invoke<void>('open_link', { name: 'windows-security' })
+      setNotice(t('Opened Windows Security — allow vodka.exe if Defender quarantined it, then try Play again.'))
+      break
+    case 'play-anyway':
+      presetDriftLaunchHinted = true
+      await launchProcess('play')
       break
     case 'install-dlss-fg': {
       const stack = dlssFgStackState()
-      const toInstall = stack.missingIds.length ? stack.missingIds : ['streamline', 'mfg']
+      const toInstall = stack.missingIds.length
+        ? stack.missingIds
+        : stack.mfgRequired ? ['streamline', 'mfg'] : ['streamline']
       await installRuntimeIds(toInstall)
       if (isNvidiaGpu()) {
-        applyBestPreset()
+        await applyBestPreset()
       }
       break
     }
@@ -3969,7 +6849,8 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       appendConsoleLines([], true)
       setNotice()
       break
-    case 'open-cache': {
+    case 'open-cache':
+    case 'open-images-cache': {
       if (updateInstalling) return
       const revision = updateRevision
       if (cacheEdit && !cacheEdit.saved) void changePath('cacheDir', cacheEdit.value.trim())
@@ -3986,7 +6867,17 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
         if (cacheEdit || revision !== updateRevision || updateInstalling) return
       }
       if (triggerBtn?.isConnected === false) return
-      await invoke<void>('open_cache', { path: config.paths.cacheDir })
+      if (name === 'open-images-cache') {
+        const base = config.paths.cacheDir.replace(/[\\/]+$/, '')
+        const sep = base.includes('\\') ? '\\' : '/'
+        try {
+          await invoke<void>('open_cache', { path: `${base}${sep}images` })
+        } catch {
+          await invoke<void>('open_cache', { path: config.paths.cacheDir })
+        }
+      } else {
+        await invoke<void>('open_cache', { path: config.paths.cacheDir })
+      }
       break
     }
     case 'open-logs':
@@ -4004,6 +6895,59 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
         const ok = await applySetupFix('pagefile')
         await refreshSetup()
         setNotice(setupResults.pagefile, !ok)
+      }
+      break
+    case 'setup-pagefile-space':
+      if (setupChecks.some(c => c.id === 'pagefile-space' && c.fix)) {
+        const ok = await applySetupFix('pagefile-space')
+        await refreshSetup()
+        setNotice(setupResults['pagefile-space'], !ok)
+      }
+      break
+    case 'setup-hags':
+      if (setupChecks.some(c => c.id === 'hags' && c.fix)) {
+        const ok = await applySetupFix('hags')
+        await refreshSetup()
+        setNotice(setupResults.hags, !ok)
+        if (ok) updateQuickGraphics()
+      }
+      break
+    case 'setup-mmcss':
+      if (setupChecks.some(c => c.id === 'mmcss' && c.fix)) {
+        const ok = await applySetupFix('mmcss')
+        await refreshSetup()
+        setNotice(setupResults.mmcss, !ok)
+        if (ok) updateQuickGraphics()
+      }
+      break
+    case 'setup-driver':
+      if (setupChecks.some(c => c.id === 'driver' && c.fix)) {
+        const ok = await applySetupFix('driver')
+        await refreshSetup()
+        setNotice(ok ? t('Opened the NVIDIA driver download page.') : setupResults.driver, !ok)
+      }
+      break
+    case 'setup-shaders':
+      if (setupChecks.some(c => c.id === 'shaders' && c.fix)) {
+        const ok = await applySetupFix('shaders')
+        await refreshSetup()
+        setNotice(setupResults.shaders, !ok)
+        updateQuickGraphics()
+      }
+      break
+    case 'setup-nvprofile':
+      if (setupChecks.some(c => c.id === 'nvprofile' && c.fix)) {
+        const ok = await applySetupFix('nvprofile')
+        await refreshSetup()
+        setNotice(setupResults.nvprofile, !ok)
+      }
+      break
+    case 'setup-gpupref':
+      if (setupChecks.some(c => c.id === 'gpupref' && c.fix)) {
+        const ok = await applySetupFix('gpupref')
+        await refreshSetup()
+        setNotice(setupResults.gpupref, !ok)
+        updateQuickGraphics()
       }
       break
     case 'setup-fix': {

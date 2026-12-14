@@ -301,6 +301,8 @@ const COMMUNITY_LINKS: &[(&str, &str)] = &[
     ("kofi", "https://ko-fi.com/skuza"),
     ("larpcity-releases", "https://github.com/larpcity/larp/releases"),
     ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),
+    ("amd-driver", "https://www.amd.com/en/support/download/drivers.html"),
+    ("windows-security", "ms-settings:windowsdefender"),
 ];
 
 /// The folder `vodka.exe` runs from (its runtimes, the MFG ini), or the
@@ -310,11 +312,41 @@ fn runtime_root(state: &Launcher, config: &Config) -> PathBuf {
 }
 
 #[tauri::command]
-async fn pc_checks(state: State<'_, Launcher>, config: Config, console: String, texture: String) -> Reply<Vec<pcsetup::Check>> {
+async fn pc_checks(
+    state: State<'_, Launcher>,
+    config: Config,
+    console: String,
+    texture: String,
+    upscaler: Option<String>,
+    upscaler_mode: Option<String>,
+    frame_generation: Option<String>,
+    frame_generator: Option<String>,
+    reflex: Option<String>,
+    ray_reconstruction: Option<String>,
+) -> Reply<Vec<pcsetup::Check>> {
     let root = runtime_root(&state, &config);
-    async_runtime::spawn_blocking(move || pcsetup::run_checks(&config, &root, &console, &texture))
-        .await
-        .map_err(|error| error.to_string())
+    let upscaler = upscaler.unwrap_or_default();
+    let upscaler_mode = upscaler_mode.unwrap_or_default();
+    let frame_generation = frame_generation.unwrap_or_default();
+    let frame_generator = frame_generator.unwrap_or_default();
+    let reflex = reflex.unwrap_or_default();
+    let ray_reconstruction = ray_reconstruction.unwrap_or_default();
+    async_runtime::spawn_blocking(move || {
+        pcsetup::run_checks(
+            &config,
+            &root,
+            &console,
+            &texture,
+            &upscaler,
+            &upscaler_mode,
+            &frame_generation,
+            &frame_generator,
+            &reflex,
+            &ray_reconstruction,
+        )
+    })
+    .await
+    .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -489,6 +521,7 @@ fn main() {
     std::hint::black_box(BUILD_ID);
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .setup(|app| {
             updater::cleanup_old_launcher();
             let legacy = Path::new("F:/UserData/larp-launcher");
